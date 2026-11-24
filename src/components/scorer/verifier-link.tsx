@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 
 interface VerifierLinkProps {
   gameId: string;
@@ -11,6 +12,7 @@ interface VerifierLinkProps {
  * an effect so server and client render the same placeholder first.
  */
 export function VerifierLink({ gameId }: VerifierLinkProps) {
+  const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
@@ -39,11 +41,11 @@ export function VerifierLink({ gameId }: VerifierLinkProps) {
 
   return (
     <section
-      aria-label="Modo verificador"
+      aria-label={t("scorer.verifierLink.title")}
       className="border border-line bg-raised px-space-md py-space-sm"
     >
       <p className="font-label-caps text-label-caps uppercase text-ink-muted">
-        Modo verificador
+        {t("scorer.verifierLink.title")}
       </p>
       <div className="mt-space-xs flex flex-wrap items-center justify-between gap-space-sm">
         {url ? (
@@ -55,7 +57,7 @@ export function VerifierLink({ gameId }: VerifierLinkProps) {
           </a>
         ) : (
           <span className="min-w-0 break-all font-body text-body-sm text-ink-muted">
-            Abriendo el enlace…
+            {t("scorer.verifierLink.opening")}
           </span>
         )}
         <button
@@ -64,7 +66,7 @@ export function VerifierLink({ gameId }: VerifierLinkProps) {
           disabled={!url}
           className="inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-50"
         >
-          {copied ? "Copiado" : "Copiar"}
+          {copied ? t("scorer.verifierLink.copied") : t("scorer.verifierLink.copy")}
         </button>
       </div>
     </section>

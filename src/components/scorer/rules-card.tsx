@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import type { RulesProfile } from "@/lib/scorer/rules";
 
 interface RulesCardProps {
@@ -18,14 +19,6 @@ const LABEL_CLASS =
 
 const CHECK_CLASS = "flex min-h-12 items-center gap-space-sm";
 
-function summaryFor(rules: RulesProfile): string {
-  const innings = rules.innings === 1 ? "1 entrada" : `${rules.innings} entradas`;
-  const mercy = rules.mercy.enabled
-    ? `misericordia ${rules.mercy.runs} desde la ${rules.mercy.afterInning}.ª`
-    : "sin misericordia";
-  return `${innings} · ${mercy} · ${rules.dh ? "DH" : "sin DH"}`;
-}
-
 function numberOrNull(value: string): number | null {
   return value === "" ? null : Number(value);
 }
@@ -37,10 +30,29 @@ export function RulesCard({
   errors = [],
   disabled = false,
 }: RulesCardProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   function patch(next: Partial<RulesProfile>): void {
     onChange({ ...rules, ...next });
+  }
+
+  function summaryFor(rules: RulesProfile): string {
+    const innings = t(
+      rules.innings === 1 ? "scorer.rules.summary.innings.one" : "scorer.rules.summary.innings.other",
+      { count: rules.innings },
+    );
+    const mercy = rules.mercy.enabled
+      ? t("scorer.rules.summary.mercy", {
+          runs: rules.mercy.runs,
+          inning: rules.mercy.afterInning,
+        })
+      : t("scorer.rules.summary.noMercy");
+    return t("scorer.rules.summary.line", {
+      innings,
+      mercy,
+      dh: rules.dh ? "DH" : t("scorer.rules.summary.noDh"),
+    });
   }
 
   return (
@@ -53,14 +65,14 @@ export function RulesCard({
       >
         <span>
           <span className="block font-display text-headline-sm text-ink">
-            Reglas del juego
+            {t("scorer.rules.title")}
           </span>
           <span className="mt-space-xs block font-body text-body-sm text-ink-muted">
             {summaryFor(rules)}
           </span>
         </span>
         <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-          {open ? "Cerrar" : "Editar"}
+          {open ? t("common.close") : t("common.edit")}
         </span>
       </button>
 
@@ -68,7 +80,7 @@ export function RulesCard({
         <fieldset disabled={disabled} className="border-t border-line px-space-md py-space-md">
           <div className="grid gap-space-md sm:grid-cols-2">
             <label className={LABEL_CLASS}>
-              Entradas
+              {t("scorer.rules.innings")}
               <input
                 type="number"
                 min={1}
@@ -82,13 +94,13 @@ export function RulesCard({
             </label>
 
             <label className={LABEL_CLASS}>
-              Límite de entradas (opcional)
+              {t("scorer.rules.inningLimit")}
               <input
                 type="number"
                 min={1}
                 max={12}
                 inputMode="numeric"
-                placeholder="Sin límite"
+                placeholder={t("scorer.rules.noLimit")}
                 value={rules.inningLimit ?? ""}
                 disabled={disabled}
                 onChange={(event) => patch({ inningLimit: numberOrNull(event.target.value) })}
@@ -97,13 +109,13 @@ export function RulesCard({
             </label>
 
             <label className={LABEL_CLASS}>
-              Límite de lanzamientos (opcional)
+              {t("scorer.rules.pitchLimit")}
               <input
                 type="number"
                 min={1}
                 max={300}
                 inputMode="numeric"
-                placeholder="Sin límite"
+                placeholder={t("scorer.rules.noLimit")}
                 value={rules.pitchLimit ?? ""}
                 disabled={disabled}
                 onChange={(event) => patch({ pitchLimit: numberOrNull(event.target.value) })}
@@ -120,7 +132,7 @@ export function RulesCard({
                   onChange={(event) => patch({ dh: event.target.checked })}
                 />
                 <span className="font-body text-body-md text-ink">
-                  Bateador designado (DH)
+                  {t("scorer.rules.dh")}
                 </span>
               </label>
               <label className={CHECK_CLASS}>
@@ -130,7 +142,9 @@ export function RulesCard({
                   disabled={disabled}
                   onChange={(event) => patch({ courtesyRunner: event.target.checked })}
                 />
-                <span className="font-body text-body-md text-ink">Corredor cortés</span>
+                <span className="font-body text-body-md text-ink">
+                  {t("scorer.rules.courtesyRunner")}
+                </span>
               </label>
             </div>
           </div>
@@ -148,12 +162,12 @@ export function RulesCard({
                   })
                 }
               />
-              <span className="font-body text-body-md text-ink">Misericordia</span>
+              <span className="font-body text-body-md text-ink">{t("scorer.rules.mercy")}</span>
             </label>
             {rules.mercy.enabled ? (
               <div className="mt-space-sm grid gap-space-md sm:grid-cols-2">
                 <label className={LABEL_CLASS}>
-                  Diferencia de carreras
+                  {t("scorer.rules.runDifference")}
                   <input
                     type="number"
                     min={1}
@@ -171,7 +185,7 @@ export function RulesCard({
                   />
                 </label>
                 <label className={LABEL_CLASS}>
-                  Desde la entrada
+                  {t("scorer.rules.fromInning")}
                   <input
                     type="number"
                     min={1}
@@ -205,7 +219,9 @@ export function RulesCard({
                   })
                 }
               />
-              <span className="font-body text-body-md text-ink">Extra innings</span>
+              <span className="font-body text-body-md text-ink">
+                {t("scorer.rules.extraInnings")}
+              </span>
             </label>
             {rules.extraInnings.enabled ? (
               <label className={`${CHECK_CLASS} ml-space-md`}>
@@ -224,7 +240,7 @@ export function RulesCard({
                   }
                 />
                 <span className="font-body text-body-md text-ink">
-                  Corredor automático en 2.ª
+                  {t("scorer.rules.placedRunner")}
                 </span>
               </label>
             ) : null}

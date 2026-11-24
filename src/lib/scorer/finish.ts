@@ -1,3 +1,5 @@
+import type { Translate } from "@/lib/i18n/types";
+import { localized } from "./messages";
 import type { GameState } from "./fold";
 
 /** How the current state may be closed, if at all. */
@@ -40,37 +42,79 @@ export function finishMode(state: FinishState): FinishMode {
   return "blocked";
 }
 
-function halfLabel(half: GameState["half"]): string {
-  return half === "top" ? "alta" : "baja";
+function halfLabel(half: GameState["half"], t?: Translate): string {
+  return localized(
+    t,
+    `scorer.half.${half}`,
+    half === "top" ? "alta" : "baja",
+  ).toLowerCase();
 }
 
-function situation(state: FinishState): string {
-  return `Entrada ${state.inning} · ${halfLabel(state.half)}. Marcador: visitante ${state.score.away} — local ${state.score.home}.`;
+function situation(state: FinishState, t?: Translate): string {
+  return localized(
+    t,
+    "scorer.finish.situation",
+    `Entrada ${state.inning} · ${halfLabel(state.half)}. Marcador: visitante ${state.score.away} — local ${state.score.home}.`,
+    {
+      inning: state.inning,
+      half: halfLabel(state.half, t),
+      away: state.score.away,
+      home: state.score.home,
+    },
+  );
 }
 
 /** Dialog heading for the ending the state allows. */
-export function finishTitle(mode: FinishMode): string {
+export function finishTitle(mode: FinishMode, t?: Translate): string {
   switch (mode) {
     case "completed":
-      return "Finalizar juego";
+      return localized(t, "scorer.finish.title.completed", "Finalizar juego");
     case "shortened":
-      return "Finalizar como juego corto";
+      return localized(
+        t,
+        "scorer.finish.title.shortened",
+        "Finalizar como juego corto",
+      );
     default:
-      return "Todavía no se puede finalizar";
+      return localized(
+        t,
+        "scorer.finish.title.blocked",
+        "Todavía no se puede finalizar",
+      );
   }
 }
 
 /**
- * Dialog body in Spanish. Always states the current inning, half and score, so
- * the operator sees exactly what is being closed before confirming.
+ * Dialog body. Always states the current inning, half and score, so the
+ * operator sees exactly what is being closed before confirming.
  */
-export function finishExplanation(state: FinishState, mode: FinishMode): string {
+export function finishExplanation(
+  state: FinishState,
+  mode: FinishMode,
+  t?: Translate,
+): string {
+  const situationText = situation(state, t);
   switch (mode) {
     case "completed":
-      return `${situation(state)} El juego llegó al final reglamentario; el marcador queda cerrado y no admite más jugadas.`;
+      return localized(
+        t,
+        "scorer.finish.explanation.completed",
+        `${situationText} El juego llegó al final reglamentario; el marcador queda cerrado y no admite más jugadas.`,
+        { situation: situationText },
+      );
     case "shortened":
-      return `${situation(state)} El juego no ha llegado a nueve entradas (ni a 8.5 con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.`;
+      return localized(
+        t,
+        "scorer.finish.explanation.shortened",
+        `${situationText} El juego no ha llegado a nueve entradas (ni a 8.5 con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.`,
+        { situation: situationText },
+      );
     default:
-      return `${situation(state)} Un juego corto necesita al menos cinco entradas completas (o 4.5 con el equipo local por delante). Sigue anotando hasta llegar a esa distancia.`;
+      return localized(
+        t,
+        "scorer.finish.explanation.blocked",
+        `${situationText} Un juego corto necesita al menos cinco entradas completas (o 4.5 con el equipo local por delante). Sigue anotando hasta llegar a esa distancia.`,
+        { situation: situationText },
+      );
   }
 }

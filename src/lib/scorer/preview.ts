@@ -1,5 +1,7 @@
 import type { Event } from "@olb/contract/types";
+import type { Translate } from "@/lib/i18n/types";
 import { appliedEvents, type GameState } from "./fold";
+import { localized } from "./messages";
 
 /**
  * One row of the public linescore. A half inning only gets a number once its
@@ -88,76 +90,97 @@ const RUNNER_LABELS: Record<string, string> = {
   other: "Movimiento de corredor",
 };
 
-/** A Spanish label for a ball in play when the log has no description. */
-function ballInPlayLabel(code: string, runsBattedIn: number): string {
-  let label: string;
-  if (/GDP/i.test(code)) label = "Doble play";
-  else if (/SH/i.test(code)) label = "Sacrificio";
-  else if (/^E/i.test(code)) label = "Error";
-  else if (/^FC/i.test(code)) label = "Elección del fildeador";
-  else if (/^HR/i.test(code)) label = "Home run";
-  else if (/^S/i.test(code)) label = "Sencillo";
-  else if (/^D/i.test(code)) label = "Doble";
-  else if (/^T/i.test(code)) label = "Triple";
-  else if (/\/G/i.test(code)) label = "Out en primera";
-  else label = "Bola en juego";
+/** A label for a ball in play when the log has no description. */
+function ballInPlayLabel(
+  code: string,
+  runsBattedIn: number,
+  t?: Translate,
+): string {
+  let key: string;
+  let fallback: string;
+  if (/GDP/i.test(code)) [key, fallback] = ["doublePlay", "Doble play"];
+  else if (/SH/i.test(code)) [key, fallback] = ["sacrifice", "Sacrificio"];
+  else if (/^E/i.test(code)) [key, fallback] = ["error", "Error"];
+  else if (/^FC/i.test(code)) [key, fallback] = ["fieldersChoice", "Elección del fildeador"];
+  else if (/^HR/i.test(code)) [key, fallback] = ["homeRun", "Home run"];
+  else if (/^S/i.test(code)) [key, fallback] = ["single", "Sencillo"];
+  else if (/^D/i.test(code)) [key, fallback] = ["double", "Doble"];
+  else if (/^T/i.test(code)) [key, fallback] = ["triple", "Triple"];
+  else if (/\/G/i.test(code)) [key, fallback] = ["groundOut", "Out en primera"];
+  else [key, fallback] = ["inPlay", "Bola en juego"];
 
-  if (runsBattedIn === 1) return `${label} · 1 carrera`;
-  if (runsBattedIn > 1) return `${label} · ${runsBattedIn} carreras`;
+  const label = localized(t, `scorer.lastPlay.ballInPlay.${key}`, fallback);
+  const runs =
+    runsBattedIn === 1
+      ? localized(t, "format.runs.one", "1 carrera")
+      : localized(t, "format.runs.other", `${runsBattedIn} carreras`, {
+          count: runsBattedIn,
+        });
+  if (runsBattedIn === 1) return localized(t, "scorer.lastPlay.withRuns", `${label} · ${runs}`, { play: label, runs });
+  if (runsBattedIn > 1) return localized(t, "scorer.lastPlay.withRuns", `${label} · ${runs}`, { play: label, runs });
   return label;
 }
 
 /**
- * A short, deterministic Spanish description of the last play. A
- * `ball_in_play` description written by the scorekeeper always wins; the
- * fallback maps the pitch call or the play code so an offline log still says
- * something useful. `names` resolves runner ids to names.
+ * A short, deterministic description of the last play. A `ball_in_play`
+ * description written by the scorekeeper always wins; the fallback maps the
+ * pitch call or the play code so an offline log still says something useful.
+ * `names` resolves runner ids to names.
  */
 export function describeLastPlay(
   events: readonly Event[],
   names: Readonly<Record<string, string>> = {},
+  t?: Translate,
 ): string {
   const applied = appliedEvents(events).filter(
     (event) => event.type !== "amendment" && event.type !== "discrepancy",
   );
   const event = applied[applied.length - 1];
-  if (!event) return "Sin jugadas todavía";
+  if (!event) return localized(t, "scorer.lastPlay.empty", "Sin jugadas todavía");
 
   switch (event.type) {
     case "game.start":
-      return "Inicio del juego";
+      return localized(t, "scorer.lastPlay.start", "Inicio del juego");
     case "game.end":
-      return "Final";
+      return localized(t, "scorer.lastPlay.end", "Final");
     case "game.suspend":
-      return "Juego suspendido";
+      return localized(t, "scorer.lastPlay.suspended", "Juego suspendido");
     case "game.resume":
-      return "Juego reanudado";
+      return localized(t, "scorer.lastPlay.resumed", "Juego reanudado");
     case "pitch":
-      return PITCH_LABELS[event.payload.call] ?? "Lanzamiento";
+      return localized(
+        t,
+        `scorer.proposal.pitch.${event.payload.call}`,
+        PITCH_LABELS[event.payload.call] ?? "Lanzamiento",
+      );
     case "ball_in_play": {
       const description = event.payload.description?.trim();
       if (description) return description;
-      return ballInPlayLabel(event.payload.code, event.payload.runsBattedIn);
+      return ballInPlayLabel(event.payload.code, event.payload.runsBattedIn, t);
     }
     case "inning.end":
-      return "Cambio";
+      return localized(t, "scorer.lastPlay.change", "Cambio");
     case "runner": {
-      const base = RUNNER_LABELS[event.payload.kind] ?? "Movimiento de corredor";
+      const base = localized(
+        t,
+        `scorer.lastPlay.runner.${event.payload.kind}`,
+        RUNNER_LABELS[event.payload.kind] ?? "Movimiento de corredor",
+      );
       const name = names[event.payload.player];
       return name ? `${base} · ${name}` : base;
     }
     case "substitution":
-      return "Cambio";
+      return localized(t, "scorer.lastPlay.substitution", "Cambio");
     case "ejection":
-      return "Expulsión";
+      return localized(t, "scorer.lastPlay.ejection", "Expulsión");
     case "interference":
-      return "Interferencia";
+      return localized(t, "scorer.lastPlay.interference", "Interferencia");
     case "note":
       return event.payload.text;
     case "lineup.set":
-      return "Alineación";
+      return localized(t, "scorer.lastPlay.lineup", "Alineación");
     default:
-      return "Jugada";
+      return localized(t, "scorer.lastPlay.play", "Jugada");
   }
 }
 

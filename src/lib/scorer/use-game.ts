@@ -3,11 +3,13 @@
 import { parseEvent } from "@olb/contract";
 import type { Event } from "@olb/contract/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Translate } from "@/lib/i18n/types";
 import { foldStored } from "./db";
 import { gameEnd, voidEvent } from "./events";
 import type { FinishReason } from "./finish";
 import { type GameState, type TeamSide } from "./fold";
 import { batterAt, fielderAt } from "./lineup";
+import { localized, pluralKey } from "./messages";
 import { recoverGame } from "./recovery";
 import {
   canUndo as canUndoEvents,
@@ -29,11 +31,15 @@ function renumber(events: readonly StoredEvent[]): Event[] {
   return events.map(({ localSeq, event }) => ({ ...event, seq: localSeq }));
 }
 
-function messageFor(caught: unknown): string {
+function messageFor(caught: unknown, t?: Translate): string {
   if (caught instanceof Error && caught.message.trim() !== "") {
     return caught.message;
   }
-  return "No pudimos guardar la jugada. Inténtalo de nuevo.";
+  return localized(
+    t,
+    "scorer.score.saveError",
+    "No pudimos guardar la jugada. Inténtalo de nuevo.",
+  );
 }
 
 async function readSnapshot(gameId: string): Promise<GameSnapshot | null> {
@@ -51,7 +57,7 @@ async function readSnapshot(gameId: string): Promise<GameSnapshot | null> {
  * append-only log first; the projection is always re-folded from IndexedDB,
  * so a reload and a fresh tap see the same state.
  */
-export function useGame(gameId: string) {
+export function useGame(gameId: string, t?: Translate) {
   const [game, setGame] = useState<LocalGame | null>(null);
   const [events, setEvents] = useState<StoredEvent[]>([]);
   const [state, setState] = useState<GameState | null>(null);
@@ -104,14 +110,16 @@ export function useGame(gameId: string) {
 
       try {
         if (!gameId) {
-          if (!cancelled) setError("No encontramos ese juego.");
+          if (!cancelled) {
+            setError(localized(t, "scorer.score.gameNotFound", "No encontramos ese juego."));
+          }
           return;
         }
 
         const local = await readSnapshot(gameId);
         if (!local || local.events.length === 0) {
           try {
-            const recovery = await recoverGame(gameId);
+            const recovery = await recoverGame(gameId, undefined, t);
             if (!cancelled && recovery.imported > 0) {
               setRecovered(recovery.imported);
             }
@@ -119,20 +127,35 @@ export function useGame(gameId: string) {
             recoveryError =
               caught instanceof Error && caught.message.trim() !== ""
                 ? caught.message
-                : "No pudimos recuperar el juego del servidor.";
+                : localized(
+                    t,
+                    "scorer.recovery.error",
+                    "No pudimos recuperar el juego del servidor.",
+                  );
           }
         }
 
         const snapshot = await readSnapshot(gameId);
         if (cancelled) return;
         if (!snapshot) {
-          setError(recoveryError ?? "No encontramos ese juego.");
+          setError(
+            recoveryError ??
+              localized(t, "scorer.score.gameNotFound", "No encontramos ese juego."),
+          );
           return;
         }
         commit(snapshot);
         setError(recoveryError);
       } catch {
-        if (!cancelled) setError("No pudimos abrir el juego en este dispositivo.");
+        if (!cancelled) {
+          setError(
+            localized(
+              t,
+              "scorer.score.openError",
+              "No pudimos abrir el juego en este dispositivo.",
+            ),
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -141,7 +164,7 @@ export function useGame(gameId: string) {
     return () => {
       cancelled = true;
     };
-  }, [commit, gameId]);
+  }, [commit, gameId, t]);
 
   const append = useCallback(
     async (event: Event): Promise<GameSnapshot | null> => {
@@ -164,13 +187,13 @@ export function useGame(gameId: string) {
         }
         return snapshot;
       } catch (caught) {
-        if (mounted.current) setError(messageFor(caught));
+        if (mounted.current) setError(messageFor(caught, t));
         return null;
       } finally {
         if (mounted.current) setBusy(false);
       }
     },
-    [commit, gameId],
+    [commit, gameId, t],
   );
 
   const undo = useCallback(async (): Promise<GameSnapshot | null> => {
@@ -195,10 +218,10 @@ export function useGame(gameId: string) {
       }
       return snapshot;
     } catch (caught) {
-      if (mounted.current) setError(messageFor(caught));
+      if (mounted.current) setError(messageFor(caught, t));
       return null;
     }
-  }, [append, gameId]);
+  }, [append, gameId, t]);
 
   const finish = useCallback(
     async (reason: FinishReason = "completed"): Promise<GameSnapshot | null> => {
@@ -206,7 +229,7 @@ export function useGame(gameId: string) {
       try {
         const snapshot = await readSnapshot(gameId);
         if (!snapshot) {
-          setError("No encontramos ese juego.");
+          setError(localized(t, "scorer.score.gameNotFound", "No encontramos ese juego."));
           return null;
         }
 
@@ -224,24 +247,24 @@ export function useGame(gameId: string) {
         // the append stays pending, as every other play does.
         if (typeof navigator === "undefined" || navigator.onLine !== false) {
           try {
-            const result = await syncGame(localStore(), gameId);
+            const result = await syncGame(localStore(), gameId, t);
             if (result.error && !result.offline) {
               if (mounted.current) setError(result.error);
               return null;
             }
           } catch (caught) {
-            if (mounted.current) setError(messageFor(caught));
+            if (mounted.current) setError(messageFor(caught, t));
             return null;
           }
         }
 
         return appended;
       } catch (caught) {
-        if (mounted.current) setError(messageFor(caught));
+        if (mounted.current) setError(messageFor(caught, t));
         return null;
       }
     },
-    [append, gameId],
+    [append, gameId, t],
   );
 
   const plateAppearances = useMemo(
@@ -289,9 +312,21 @@ export function useGame(gameId: string) {
 
   const recoveryNote =
     recovered > 0
-      ? `Juego recuperado del servidor: ${recovered} ${
-          recovered === 1 ? "jugada" : "jugadas"
-        }`
+      ? localized(
+          t,
+          "scorer.recovery.imported",
+          `Juego recuperado del servidor: ${recovered} ${
+            recovered === 1 ? "jugada" : "jugadas"
+          }`,
+          {
+            count: recovered,
+            plays: localized(
+              t,
+              pluralKey("scorer.recovery.plays", recovered),
+              recovered === 1 ? "jugada" : "jugadas",
+            ),
+          },
+        )
       : null;
 
   return {

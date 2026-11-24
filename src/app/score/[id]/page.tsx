@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { LineupEditor } from "@/components/scorer/lineup-editor";
 import { useAuth } from "@/components/scorer/auth-provider";
 import { ReadOnlyPanel } from "@/components/scorer/read-only-panel";
 import { RulesCard } from "@/components/scorer/rules-card";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
 import { VerifierLink } from "@/components/scorer/verifier-link";
-import { ApiError, prepareLeagueGame } from "@/lib/scorer/api";
-import { localGameStatus } from "@/lib/scorer/game-status";
+import { ApiError, apiErrorLabel, prepareLeagueGame } from "@/lib/scorer/api";
+import { APP_TIME_ZONE, LOCALE_TAG } from "@/lib/i18n/config";
+import { localGameStatus, localGameStatusLabel } from "@/lib/scorer/game-status";
 import { hasScoringRole } from "@/lib/scorer/roles";
 import { lineupStartErrors, rosterStartErrors } from "@/lib/scorer/start";
 import { rosterToLineup } from "@/lib/scorer/roster";
@@ -29,21 +31,24 @@ interface LineupErrors {
   away: string[];
 }
 
-function formatGameDate(value: string | null): string | null {
+function formatGameDate(value: string | null, localeTag: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(localeTag, {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   }).format(date);
 }
 
 export default function GameSetupPage() {
+  const { locale, t } = useI18n();
+  const localeTag = LOCALE_TAG[locale];
   const params = useParams<{ id: string }>();
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
   const router = useRouter();
@@ -71,7 +76,7 @@ export default function GameSetupPage() {
 
     async function load(): Promise<void> {
       if (!id) {
-        setLoadError("No encontramos ese juego.");
+        setLoadError(t("scorer.setup.notFound"));
         setLoading(false);
         return;
       }
@@ -92,22 +97,19 @@ export default function GameSetupPage() {
           if (!local) {
             if (!cancelled) {
               setLoadError(
-                caught instanceof ApiError
-                  ? caught.message
-                  : "No encontramos ese juego.",
+                apiErrorLabel(caught, t) ?? t("scorer.setup.notFound"),
               );
               setLoading(false);
             }
             return;
           }
-          leagueNotice =
-            "No pudimos actualizar el juego desde la liga; seguimos con los datos de este dispositivo.";
+          leagueNotice = t("scorer.setup.leagueNotice");
         }
       }
 
       if (!local) {
         if (!cancelled) {
-          setLoadError("No encontramos ese juego.");
+          setLoadError(t("scorer.setup.notFound"));
           setLoading(false);
         }
         return;
@@ -121,9 +123,11 @@ export default function GameSetupPage() {
       ) {
         const home = rosterToLineup(local.rosters.home, "home", local.rules, {
           fallback: true,
+          t,
         });
         const away = rosterToLineup(local.rosters.away, "away", local.rules, {
           fallback: true,
+          t,
         });
 
         if (home.lineup && away.lineup) {
@@ -132,7 +136,7 @@ export default function GameSetupPage() {
             lineups: { home: home.lineup, away: away.lineup },
           };
           await store.putGame(local);
-          importNote = "Plantillas importadas";
+          importNote = t("scorer.setup.rostersImported");
         } else if (!cancelled) {
           setRosterErrors({
             home: home.error,
@@ -158,7 +162,7 @@ export default function GameSetupPage() {
 
     void load().catch(() => {
       if (!cancelled) {
-        setLoadError("No pudimos abrir ese juego.");
+        setLoadError(t("scorer.setup.openError"));
         setLoading(false);
       }
     });
@@ -166,7 +170,7 @@ export default function GameSetupPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, t]);
 
   const hasStart = events.some((entry) => entry.event.type === "game.start");
   const hasLineups = events.some((entry) => entry.event.type === "lineup.set");
@@ -175,7 +179,7 @@ export default function GameSetupPage() {
   function loadRoster(side: "home" | "away"): void {
     if (!game?.rosters) return;
 
-    const result = rosterToLineup(game.rosters[side], side, rules);
+    const result = rosterToLineup(game.rosters[side], side, rules, { t });
     const lineup = result.lineup;
     if (!lineup) {
       setRosterErrors((current) => ({ ...current, [side]: result.error }));
@@ -192,10 +196,10 @@ export default function GameSetupPage() {
   async function saveAndStart(): Promise<void> {
     if (!game || !lineups) return;
 
-    const nextRulesErrors = validateRules(rules);
-    const homeErrors = lineupStartErrors(lineups.home, game.homeTeam, rules);
-    const awayErrors = lineupStartErrors(lineups.away, game.awayTeam, rules);
-    const rosterErrors = rosterStartErrors(game);
+    const nextRulesErrors = validateRules(rules, t);
+    const homeErrors = lineupStartErrors(lineups.home, game.homeTeam, rules, t);
+    const awayErrors = lineupStartErrors(lineups.away, game.awayTeam, rules, t);
+    const rosterErrors = rosterStartErrors(game, t);
     setRulesErrors(nextRulesErrors);
     setErrors({ home: homeErrors, away: awayErrors });
     if (
@@ -204,9 +208,7 @@ export default function GameSetupPage() {
       homeErrors.length > 0 ||
       awayErrors.length > 0
     ) {
-      setSaveError(
-        rosterErrors[0] ?? "Revisa las reglas y las alineaciones marcadas.",
-      );
+      setSaveError(rosterErrors[0] ?? t("scorer.setup.reviewError"));
       return;
     }
 
@@ -237,20 +239,16 @@ export default function GameSetupPage() {
 
       router.push(`/score/${game.id}/score`);
     } catch (caught) {
-      setSaveError(
-        caught instanceof ApiError
-          ? caught.message
-          : "No pudimos guardar las alineaciones. Inténtalo de nuevo.",
-      );
+      setSaveError(apiErrorLabel(caught, t) ?? t("scorer.setup.saveError"));
       setSaving(false);
     }
   }
 
   if (loading) {
     return (
-      <ScorerShell title="Juego" backHref="/score" gameId={id || undefined}>
+      <ScorerShell title={t("scorer.setup.gameTitle")} backHref="/score" gameId={id || undefined}>
         <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-          Abriendo el juego…
+          {t("scorer.setup.loading")}
         </p>
       </ScorerShell>
     );
@@ -258,24 +256,24 @@ export default function GameSetupPage() {
 
   if (loadError || !game || !lineups) {
     return (
-      <ScorerShell title="Juego" backHref="/score" gameId={id || undefined}>
+      <ScorerShell title={t("scorer.setup.gameTitle")} backHref="/score" gameId={id || undefined}>
         <div className="border border-line-strong bg-raised px-space-md py-space-md">
           <p className="font-display text-headline-sm text-ink">
-            {loadError ?? "No encontramos ese juego."}
+            {loadError ?? t("scorer.setup.notFound")}
           </p>
           <Link
             href="/score"
             className="mt-space-md inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
           >
-            Volver al inicio
+            {t("scorer.setup.backHome")}
           </Link>
         </div>
       </ScorerShell>
     );
   }
 
-  const status = localGameStatus(game, events);
-  const date = formatGameDate(game.scheduledStart);
+  const status = localGameStatusLabel(localGameStatus(game, events), t);
+  const date = formatGameDate(game.scheduledStart, localeTag);
   const meta = [game.venue, date].filter(Boolean).join(" · ");
 
   if (user && !hasScoringRole(memberships)) {
@@ -301,7 +299,7 @@ export default function GameSetupPage() {
     );
   }
 
-  const rosterReasons = rosterStartErrors(game);
+  const rosterReasons = rosterStartErrors(game, t);
 
   return (
     <ScorerShell
@@ -336,21 +334,22 @@ export default function GameSetupPage() {
 
         {started ? (
           <section className="border border-line-strong bg-raised px-space-md py-space-md">
-            <h2 className="font-display text-headline-sm text-ink">Juego iniciado</h2>
+            <h2 className="font-display text-headline-sm text-ink">
+              {t("scorer.setup.startedTitle")}
+            </h2>
             <p className="mt-space-xs font-body text-body-md text-ink-muted">
-              Las alineaciones ya quedaron registradas. La anotación en vivo llega en la
-              siguiente entrega.
+              {t("scorer.setup.startedBody")}
             </p>
             <Link
               href={`/score/${game.id}/score`}
               className="mt-space-md inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band"
             >
-              Ir a anotar
+              {t("scorer.setup.goScore")}
             </Link>
           </section>
         ) : (
           <p className="border-l-4 border-accent bg-accent-soft px-space-sm py-space-sm font-body text-body-sm text-ink">
-            Carga las dos alineaciones. El juego empieza con el equipo visitante al bate.
+            {t("scorer.setup.loadBoth")}
           </p>
         )}
 
@@ -364,7 +363,7 @@ export default function GameSetupPage() {
         />
 
         <LineupEditor
-          title={`Visitante · ${game.awayTeam}`}
+          title={t("scorer.setup.awayTitle", { team: game.awayTeam })}
           lineup={lineups.away}
           errors={errors.away}
           disabled={started}
@@ -375,7 +374,7 @@ export default function GameSetupPage() {
         />
 
         <LineupEditor
-          title={`Local · ${game.homeTeam}`}
+          title={t("scorer.setup.homeTitle", { team: game.homeTeam })}
           lineup={lineups.home}
           errors={errors.home}
           disabled={started}
@@ -414,7 +413,7 @@ export default function GameSetupPage() {
             disabled={saving || rosterReasons.length > 0}
             className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-60"
           >
-            {saving ? "Guardando…" : "Guardar y empezar"}
+            {saving ? t("scorer.setup.saving") : t("scorer.setup.saveAndStart")}
           </button>
         ) : null}
       </div>

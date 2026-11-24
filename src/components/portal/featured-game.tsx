@@ -11,10 +11,12 @@ import {
   lastPitch,
   scoreOf,
   shortGameId,
-  SUMMARY_NOTE,
+  summaryNote,
   teamAbbr,
   type PortalGame,
 } from "@/lib/league";
+import type { Translate } from "@/lib/i18n/types";
+import { getI18n } from "@/lib/i18n/server";
 import { PortalGameRail } from "./game-rail";
 import { PortalLinescore } from "./linescore";
 import { Arrow, InningMark, StatusBadge } from "./primitives";
@@ -39,31 +41,35 @@ function FieldMark() {
   );
 }
 
-function Telem({ entry }: { entry: PortalGame }) {
+function Telem({ entry, t }: { entry: PortalGame; t: Translate }) {
   if (isSummaryGame(entry)) {
     const score = scoreOf(entry);
     return (
       <div className="max-w-xs border-l-4 border-accent bg-band/95 p-3 text-band-ink shadow-overlay">
         <div className="mb-2 flex items-center justify-between gap-2 border-b border-band-ink/20 pb-1">
           <span className="font-label-caps text-label-caps uppercase text-gold">
-            Resultado oficial
+            {t("portal.featured.officialResult")}
           </span>
-          <StatusBadge status={gameStatus(entry)} />
+          <StatusBadge status={gameStatus(entry)} label={t(`portal.status.${gameStatus(entry)}`)} />
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
           <div>
-            <dt className="font-label-caps text-label-caps uppercase text-band-muted">Marcador</dt>
+            <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+              {t("portal.featured.score")}
+            </dt>
             <dd className="font-display text-title-lg">
               {score ? `${score.away}–${score.home}` : "—"}
             </dd>
           </div>
           <div>
-            <dt className="font-label-caps text-label-caps uppercase text-band-muted">Cobertura</dt>
-            <dd className="font-display text-title-lg uppercase">{coverageLabel(entry)}</dd>
+            <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+              {t("portal.featured.coverage")}
+            </dt>
+            <dd className="font-display text-title-lg uppercase">{coverageLabel(entry, t)}</dd>
           </div>
         </dl>
         <p className="mt-2 border-t border-band-ink/20 pt-1 font-body text-body-sm text-band-muted">
-          {SUMMARY_NOTE}
+          {summaryNote(t)}
         </p>
       </div>
     );
@@ -77,25 +83,31 @@ function Telem({ entry }: { entry: PortalGame }) {
     <div className="max-w-xs border-l-4 border-accent bg-band/95 p-3 text-band-ink shadow-overlay">
       <div className="mb-2 flex items-center justify-between gap-2 border-b border-band-ink/20 pb-1">
         <span className="font-label-caps text-label-caps uppercase text-gold">
-          Telemetría del registro
+          {t("portal.featured.telemetry")}
         </span>
-        <StatusBadge status={gameStatus(entry)} />
+        <StatusBadge status={gameStatus(entry)} label={t(`portal.status.${gameStatus(entry)}`)} />
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
         <div>
-          <dt className="font-label-caps text-label-caps uppercase text-band-muted">Marcador</dt>
+          <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("portal.featured.score")}
+          </dt>
           <dd className="font-display text-title-lg">
             {scoring && state ? `${state.score.away}–${state.score.home}` : "—"}
           </dd>
         </div>
         <div>
-          <dt className="font-label-caps text-label-caps uppercase text-band-muted">Entrada</dt>
+          <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("portal.featured.inning")}
+          </dt>
           <dd className="font-display text-title-lg uppercase">
-            <InningMark state={state} closedInning={lastClosedInning(entry.events)} />
+            <InningMark state={state} closedInning={lastClosedInning(entry.events)} t={t} />
           </dd>
         </div>
         <div>
-          <dt className="font-label-caps text-label-caps uppercase text-band-muted">Cuenta</dt>
+          <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("portal.featured.count")}
+          </dt>
           <dd className="font-display text-title-lg">
             {state && (state.status === "live" || state.status === "suspended")
               ? `${state.count.balls}-${state.count.strikes}`
@@ -103,11 +115,13 @@ function Telem({ entry }: { entry: PortalGame }) {
           </dd>
         </div>
         <div>
-          <dt className="font-label-caps text-label-caps uppercase text-band-muted">Último pitcheo</dt>
+          <dt className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("portal.featured.lastPitch")}
+          </dt>
           <dd className="font-body text-body-sm font-semibold">
             {pitch && pitch.type === "pitch"
-              ? `#${pitch.payload.pitchNo} · ${callLabel(pitch.payload.call)}`
-              : "Sin registro"}
+              ? `#${pitch.payload.pitchNo} · ${callLabel(pitch.payload.call, t)}`
+              : t("portal.featured.noRecord")}
           </dd>
         </div>
       </dl>
@@ -115,20 +129,22 @@ function Telem({ entry }: { entry: PortalGame }) {
   );
 }
 
-export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
+export async function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
+  const { t } = await getI18n();
   if (!entry) {
     return (
       <section className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
         <div className="border border-line-strong bg-raised p-8 text-center">
           <p className="font-label-caps text-label-caps uppercase text-accent">
-            Juego destacado
+            {t("portal.featured.kicker")}
           </p>
           <h2 className="mt-2 font-display text-headline-md uppercase text-ink">
-            Sin juegos registrados
+            {t("portal.featured.emptyTitle")}
           </h2>
           <p className="mx-auto mt-2 max-w-md font-body text-body-sm text-ink-muted">
-            El acta se publicará cuando <span className="font-mono">olb-api</span> tenga un juego en
-            el registro.
+            {t("portal.featured.emptyBodyLead")}{" "}
+            <span className="font-mono">olb-api</span>
+            {t("portal.featured.emptyBodyTail")}
           </p>
         </div>
       </section>
@@ -146,14 +162,14 @@ export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-accent bg-band px-4 py-2 text-band-ink">
             <div className="flex items-center gap-3">
               <span className="bg-accent px-2 py-1 font-label-caps text-label-caps uppercase">
-                Despacho oficial
+                {t("portal.featured.dispatch")}
               </span>
               <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                Juego {shortGameId(entry.game.id)}
+                {t("portal.cards.gameLabel", { id: shortGameId(entry.game.id) })}
               </span>
             </div>
             <span className="font-label-caps text-label-caps uppercase text-gold">
-              Acta de partido · registro append-only
+              {t("portal.featured.recordLine")}
             </span>
           </div>
 
@@ -163,19 +179,22 @@ export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
             <div className="absolute inset-0 bg-gradient-to-t from-band via-band/70 to-band/10" />
 
             <div className="absolute left-4 top-4">
-              <Telem entry={entry} />
+              <Telem entry={entry} t={t} />
             </div>
 
             <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <StatusBadge status={gameStatus(entry)} />
+                <StatusBadge
+                  status={gameStatus(entry)}
+                  label={t(`portal.status.${gameStatus(entry)}`)}
+                />
                 <span className="font-label-caps text-label-caps uppercase text-band-muted">
                   {teamAbbr(entry.game.awayTeam)} @ {teamAbbr(entry.game.homeTeam)} ·{" "}
                   {entry.game.awayTeam} vs {entry.game.homeTeam}
                 </span>
               </div>
               <h1 className="max-w-3xl font-display text-headline-lg-mobile uppercase sm:text-headline-lg">
-                {gameHeadline(entry)}
+                {gameHeadline(entry, t)}
               </h1>
             </div>
           </div>
@@ -185,18 +204,20 @@ export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
 
             <div className="border-l-4 border-band bg-surface-low p-3">
               <span className="block font-label-caps text-label-caps uppercase text-accent">
-                {summary ? "Cobertura del juego" : "Última jugada registrada"}
+                {summary ? t("portal.featured.coverageGame") : t("portal.featured.lastPlay")}
               </span>
               <p className="mt-1 font-body text-body-md text-ink">
                 {summary
-                  ? SUMMARY_NOTE
+                  ? summaryNote(t)
                   : play && play.type === "ball_in_play"
-                    ? play.payload.description?.trim() || `Código ${play.payload.code}`
-                    : "Sin jugadas registradas"}
+                    ? play.payload.description?.trim() ||
+                      t("portal.featured.code", { code: play.payload.code })
+                    : t("portal.featured.noPlays")}
               </p>
               {!summary && play && play.type === "ball_in_play" ? (
                 <p className="mt-1 font-body text-body-sm text-ink-muted">
-                  {eventDetail(play) ?? `Código ${play.payload.code}`} · secuencia {play.seq}
+                  {eventDetail(play, t) ?? t("portal.featured.code", { code: play.payload.code })} ·{" "}
+                  {t("portal.featured.sequence", { seq: play.seq })}
                 </p>
               ) : null}
             </div>
@@ -207,7 +228,7 @@ export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
                   href={`/games/${entry.game.id}`}
                   className="inline-flex items-center gap-2 border-b-2 border-transparent bg-band px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
                 >
-                  Acta oficial del juego <Arrow />
+                  {t("portal.featured.officialRecord")} <Arrow />
                 </Link>
                 <a
                   href="https://github.com/beny0102/olb-contract"
@@ -215,15 +236,18 @@ export function PortalFeaturedGame({ entry }: { entry: PortalGame | null }) {
                   target="_blank"
                   className="inline-flex items-center gap-2 border border-band bg-transparent px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band transition-colors hover:bg-band hover:text-band-ink"
                 >
-                  Contrato olb.event/1 ↗
+                  {t("portal.featured.contractLink")}
                 </a>
               </div>
               <span className="font-label-caps text-label-caps uppercase text-ink-muted">
                 {summary
-                  ? `${coverageLabel(entry)} · sin play-by-play`
+                  ? t("portal.featured.footerSummary", { coverage: coverageLabel(entry, t) })
                   : event
-                    ? `${eventTitle(event)} · ${entry.events.length} eventos`
-                    : "Sin eventos"}
+                    ? t("portal.featured.footerEvent", {
+                        title: eventTitle(event, t),
+                        count: entry.events.length,
+                      })
+                    : t("portal.featured.footerNoEvents")}
               </span>
             </div>
           </div>

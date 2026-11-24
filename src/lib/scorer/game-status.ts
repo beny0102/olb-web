@@ -1,8 +1,17 @@
+import type { Translate } from "@/lib/i18n/types";
 import { foldStored } from "./db";
 import type { ApiState } from "./api";
+import { localized } from "./messages";
 import type { LocalGame, StoredEvent } from "./types";
 
-export type LocalGameStatus = "Sin lineup" | "Listo" | "En curso" | "Final";
+export type LocalGameStatus = "no-lineup" | "ready" | "live" | "final";
+
+const LOCAL_LABELS: Record<LocalGameStatus, string> = {
+  "no-lineup": "Sin lineup",
+  ready: "Listo",
+  live: "En curso",
+  final: "Final",
+};
 
 function hasBothLineups(game: LocalGame): boolean {
   return game.lineups.home !== null && game.lineups.away !== null;
@@ -15,35 +24,58 @@ export function localGameStatus(
 ): LocalGameStatus {
   if (events.length > 0) {
     const state = foldStored([...events]);
-    if (state.status === "live") return "En curso";
+    if (state.status === "live") return "live";
     if (
       state.status === "final" ||
       state.status === "forfeit" ||
       state.status === "suspended"
     ) {
-      return "Final";
+      return "final";
     }
   }
-  return hasBothLineups(game) ? "Listo" : "Sin lineup";
+  return hasBothLineups(game) ? "ready" : "no-lineup";
 }
 
-export type RemoteGameStatus = "Programado" | "En curso" | "Final" | "Suspendido";
+/** The label for a local status in the current language. */
+export function localGameStatusLabel(
+  status: LocalGameStatus,
+  t?: Translate,
+): string {
+  return localized(t, `scorer.status.local.${status}`, LOCAL_LABELS[status]);
+}
+
+export type RemoteGameStatus = "scheduled" | "live" | "final" | "suspended";
+
+const REMOTE_LABELS: Record<RemoteGameStatus, string> = {
+  scheduled: "Programado",
+  live: "En curso",
+  final: "Final",
+  suspended: "Suspendido",
+};
 
 /** The status a league game shows before it is imported. */
 export function remoteGameStatus(state: Pick<ApiState, "status">): RemoteGameStatus {
   switch (state.status) {
     case "live":
-      return "En curso";
+      return "live";
     case "final":
     case "forfeit":
-      return "Final";
+      return "final";
     case "suspended":
-      return "Suspendido";
+      return "suspended";
     default:
-      return "Programado";
+      return "scheduled";
   }
 }
 
+/** The label for a league status in the current language. */
+export function remoteGameStatusLabel(
+  status: RemoteGameStatus,
+  t?: Translate,
+): string {
+  return localized(t, `scorer.status.remote.${status}`, REMOTE_LABELS[status]);
+}
+
 export function isFinishedRemoteStatus(status: RemoteGameStatus): boolean {
-  return status === "Final";
+  return status === "final";
 }

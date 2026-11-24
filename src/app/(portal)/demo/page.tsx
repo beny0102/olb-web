@@ -1,14 +1,21 @@
+import type { Metadata } from "next";
 import { LiveGame } from "@/components/live-game";
 import { PortalFooter } from "@/components/portal/footer";
 import { PortalHeader } from "@/components/portal/header";
 import { demoBundle } from "@/lib/demo";
+import { getI18n } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: "Demostración",
-  description: "Juego de demostración con datos sintéticos, sin backend.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("portal.demo.metaTitle"),
+    description: t("portal.demo.metaDescription"),
+  };
+}
 
-export default function DemoPage() {
+export default async function DemoPage() {
+  const { t } = await getI18n();
+
   return (
     <>
       <PortalHeader active={null} />
@@ -16,11 +23,10 @@ export default function DemoPage() {
         <div className="flex flex-col gap-6">
           <div className="border-l-4 border-accent bg-surface-low p-4">
             <p className="font-label-caps text-label-caps uppercase text-accent">
-              Demostración estática
+              {t("portal.demo.kicker")}
             </p>
             <p className="mt-2 max-w-2xl font-body text-body-sm leading-relaxed text-ink-muted">
-              Este juego se reproduce desde un registro de eventos embebido. No hay backend ni
-              cámaras: el marcador sale de los eventos y la trayectoria del pitcheo es sintética.
+              {t("portal.demo.body")}
             </p>
           </div>
 

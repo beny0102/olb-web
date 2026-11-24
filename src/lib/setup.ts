@@ -1,3 +1,4 @@
+import type { Translate } from "./i18n/types";
 import { adminErrorMessage } from "./admin";
 import { AdminApiError, adminApiBase } from "./admin-api";
 
@@ -42,7 +43,22 @@ function readJson(text: string): unknown {
   }
 }
 
-async function request<T>(path: string, options: SetupRequestOptions = {}): Promise<T> {
+function localized(
+  t: Translate | undefined,
+  key: string,
+  fallback: string,
+  values?: Record<string, string | number>,
+): string {
+  if (!t) return fallback;
+  const value = t(key, values);
+  return value === key ? fallback : value;
+}
+
+async function request<T>(
+  path: string,
+  options: SetupRequestOptions = {},
+  t?: Translate,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -63,25 +79,29 @@ async function request<T>(path: string, options: SetupRequestOptions = {}): Prom
     throw new AdminApiError(
       0,
       timedOut
-        ? "La API tardó demasiado en responder. Inténtalo de nuevo."
-        : setupErrorMessage(0),
+        ? localized(
+            t,
+            "scorer.setupWizard.error.timeout",
+            "La API tardó demasiado en responder. Inténtalo de nuevo.",
+          )
+        : setupErrorMessage(0, t),
     );
   }
 
   const payload = readJson(await response.text());
   if (!response.ok) {
-    throw new AdminApiError(response.status, setupErrorMessage(response.status));
+    throw new AdminApiError(response.status, setupErrorMessage(response.status, t));
   }
   return payload as T;
 }
 
-export async function setupStatus(): Promise<SetupStatus> {
-  const payload = await request<SetupStatus | null>("/setup/status");
+export async function setupStatus(t?: Translate): Promise<SetupStatus> {
+  const payload = await request<SetupStatus | null>("/setup/status", {}, t);
   return { required: payload?.required === true };
 }
 
-export async function submitSetup(values: SetupFormValues): Promise<void> {
-  await request<unknown>("/setup", { method: "POST", body: setupPayload(values) });
+export async function submitSetup(values: SetupFormValues, t?: Translate): Promise<void> {
+  await request<unknown>("/setup", { method: "POST", body: setupPayload(values) }, t);
 }
 
 function setupPayload(values: SetupFormValues): unknown {
@@ -110,61 +130,120 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export function validateSetupForm(values: SetupFormValues): SetupErrors {
+export function validateSetupForm(
+  values: SetupFormValues,
+  t?: Translate,
+): SetupErrors {
   const errors: SetupErrors = {};
 
   if (values.token.trim().length === 0) {
-    errors.token = "El token de configuración es obligatorio.";
+    errors.token = localized(
+      t,
+      "scorer.setupWizard.error.tokenRequired",
+      "El token de configuración es obligatorio.",
+    );
   }
 
   if (values.organizationName.trim().length === 0) {
-    errors.organizationName = "El nombre de la liga es obligatorio.";
+    errors.organizationName = localized(
+      t,
+      "scorer.setupWizard.error.orgNameRequired",
+      "El nombre de la liga es obligatorio.",
+    );
   }
 
   const slug = values.organizationSlug.trim();
   if (slug.length === 0) {
-    errors.organizationSlug = "El identificador de la liga es obligatorio.";
+    errors.organizationSlug = localized(
+      t,
+      "scorer.setupWizard.error.orgSlugRequired",
+      "El identificador de la liga es obligatorio.",
+    );
   } else if (!SLUG_PATTERN.test(slug)) {
-    errors.organizationSlug =
-      "Usa minúsculas, números y guiones, sin empezar ni acabar en guion.";
+    errors.organizationSlug = localized(
+      t,
+      "scorer.setupWizard.error.orgSlugInvalid",
+      "Usa minúsculas, números y guiones, sin empezar ni acabar en guion.",
+    );
   }
 
   if (values.adminName.trim().length === 0) {
-    errors.adminName = "El nombre del administrador es obligatorio.";
+    errors.adminName = localized(
+      t,
+      "scorer.setupWizard.error.adminNameRequired",
+      "El nombre del administrador es obligatorio.",
+    );
   }
 
   const email = values.adminEmail.trim();
   if (email.length === 0) {
-    errors.adminEmail = "El correo es obligatorio.";
+    errors.adminEmail = localized(
+      t,
+      "scorer.setupWizard.error.emailRequired",
+      "El correo es obligatorio.",
+    );
   } else if (!EMAIL_PATTERN.test(email)) {
-    errors.adminEmail = "Escribe un correo válido.";
+    errors.adminEmail = localized(
+      t,
+      "scorer.setupWizard.error.emailInvalid",
+      "Escribe un correo válido.",
+    );
   }
 
   if (values.adminPassword.length < SETUP_PASSWORD_MIN_LENGTH) {
-    errors.adminPassword = `La contraseña debe tener al menos ${SETUP_PASSWORD_MIN_LENGTH} caracteres.`;
+    errors.adminPassword = localized(
+      t,
+      "scorer.setupWizard.error.passwordMin",
+      `La contraseña debe tener al menos ${SETUP_PASSWORD_MIN_LENGTH} caracteres.`,
+      { min: SETUP_PASSWORD_MIN_LENGTH },
+    );
   }
 
   if (values.confirmPassword !== values.adminPassword) {
-    errors.confirmPassword = "Las contraseñas no coinciden.";
+    errors.confirmPassword = localized(
+      t,
+      "scorer.setupWizard.error.passwordMismatch",
+      "Las contraseñas no coinciden.",
+    );
   }
 
   return errors;
 }
 
-/** Spanish copy for setup failures. The API speaks English. */
-export function setupErrorMessage(status: number): string {
+/** Spanish copy by default; the page passes a translator for the active locale. */
+export function setupErrorMessage(status: number, t?: Translate): string {
   switch (status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha y que la URL sea correcta.";
+      return localized(
+        t,
+        "scorer.setupWizard.error.connect",
+        "No se pudo conectar con la API. Comprueba que esté en marcha y que la URL sea correcta.",
+      );
     case 400:
-      return "La API rechazó los datos. Revisa los campos del formulario.";
+      return localized(
+        t,
+        "scorer.setupWizard.error.badRequest",
+        "La API rechazó los datos. Revisa los campos del formulario.",
+      );
     case 401:
-      return "Token de configuración inválido.";
+      return localized(
+        t,
+        "scorer.setupWizard.error.invalidToken",
+        "Token de configuración inválido.",
+      );
     case 409:
-      return "La liga ya está configurada. Inicia sesión en la consola.";
+      return localized(
+        t,
+        "scorer.setupWizard.error.alreadyConfigured",
+        "La liga ya está configurada. Inicia sesión en la consola.",
+      );
     case 429:
-      return "Demasiados intentos. Espera un minuto y vuelve a intentarlo.";
+      return localized(
+        t,
+        "scorer.setupWizard.error.tooMany",
+        "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+      );
     default:
-      return adminErrorMessage(status);
+      return adminErrorMessage(status, t);
   }
 }

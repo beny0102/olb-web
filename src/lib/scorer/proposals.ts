@@ -1,4 +1,6 @@
+import type { Translate } from "@/lib/i18n/types";
 import type { ProposalPayload } from "./api";
+import { localized } from "./messages";
 
 const PITCH_LABELS: Record<Extract<ProposalPayload, { kind: "pitch" }>["call"], string> = {
   B: "Bola",
@@ -18,9 +20,12 @@ const OUTCOME_LABELS: Record<Extract<ProposalPayload, { kind: "outcome" }>["code
   FC: "FC",
 };
 
-/** The Spanish label the inbox shows for a proposal. */
-export function proposalLabel(payload: ProposalPayload): string {
+/** The label the inbox shows for a proposal. */
+export function proposalLabel(
+  payload: ProposalPayload,
+  t?: Translate,
+): string {
   return payload.kind === "pitch"
-    ? PITCH_LABELS[payload.call]
-    : OUTCOME_LABELS[payload.code];
+    ? localized(t, `scorer.proposal.pitch.${payload.call}`, PITCH_LABELS[payload.call])
+    : localized(t, `scorer.proposal.outcome.${payload.code}`, OUTCOME_LABELS[payload.code]);
 }

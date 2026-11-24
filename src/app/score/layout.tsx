@@ -2,17 +2,21 @@ import type { Metadata, Viewport } from "next";
 import { AuthProvider } from "@/components/scorer/auth-provider";
 import { ScoreOfflineNotice } from "@/components/score/offline-notice";
 import { ScorePwaRegister } from "@/components/score/pwa-register";
+import { getI18n } from "@/lib/i18n/server";
 import { SCORE_MANIFEST_PATH } from "@/lib/score";
 
-export const metadata: Metadata = {
-  title: {
-    default: "Anotador",
-    template: "%s · Anotador OLB",
-  },
-  description: "Anotador local de Open League Baseball.",
-  applicationName: "OLB Scorer",
-  manifest: SCORE_MANIFEST_PATH,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: {
+      default: t("scorer.meta.title"),
+      template: t("scorer.meta.titleTemplate"),
+    },
+    description: t("scorer.meta.description"),
+    applicationName: t("scorer.meta.applicationName"),
+    manifest: SCORE_MANIFEST_PATH,
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#111b31",

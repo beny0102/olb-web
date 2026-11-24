@@ -1,24 +1,25 @@
 import Link from "next/link";
 import { CONTRACT_VERSION } from "@/lib/league";
+import { getI18n } from "@/lib/i18n/server";
 import { Arrow } from "./primitives";
 
 const DOCS = [
   {
-    label: "Whitepaper y arquitectura",
+    labelKey: "portal.patrimony.docs.whitepaperLabel",
+    noteKey: "portal.patrimony.docs.whitepaperNote",
     href: "https://github.com/beny0102/olb",
-    note: "Diseño del registro, autoridad de datos y hoja de ruta.",
   },
   {
-    label: "Contrato y esquemas",
+    labelKey: "portal.patrimony.docs.contractLabel",
+    noteKey: "portal.patrimony.docs.contractNote",
     href: "https://github.com/beny0102/olb-contract",
-    note: "JSON Schema, codegen TypeScript/Python y fixtures.",
   },
   {
-    label: "API y registro",
+    labelKey: "portal.patrimony.docs.apiLabel",
+    noteKey: "portal.patrimony.docs.apiNote",
     href: "https://github.com/beny0102/olb-api",
-    note: "Log append-only, proyección GameState y health.",
   },
-];
+] as const;
 
 function Shield({ className }: { className?: string }) {
   return (
@@ -31,7 +32,9 @@ function Shield({ className }: { className?: string }) {
   );
 }
 
-export function PortalPatrimony() {
+export async function PortalPatrimony() {
+  const { t } = await getI18n();
+
   return (
     <section className="relative overflow-hidden border-t-4 border-gold bg-band py-10 text-band-ink">
       <Shield className="pointer-events-none absolute bottom-2 right-2 size-56 text-band-ink/5" />
@@ -39,14 +42,14 @@ export function PortalPatrimony() {
         <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
             <span className="block font-label-caps text-label-caps uppercase text-gold">
-              Archivo patrimonial del proyecto
+              {t("portal.patrimony.kicker")}
             </span>
             <h2 className="mt-1 font-display text-headline-lg-mobile uppercase sm:text-headline-lg">
-              Acta fundacional
+              {t("portal.patrimony.title")}
             </h2>
           </div>
           <span className="font-label-caps text-label-caps uppercase text-gold">
-            Contrato abierto · registro permanente
+            {t("portal.patrimony.badge")}
           </span>
         </div>
 
@@ -55,10 +58,10 @@ export function PortalPatrimony() {
             <div>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-band-ink/20 pb-2">
                 <span className="bg-gold px-2 py-0.5 font-label-caps text-label-caps uppercase text-band">
-                  Acta de fundación
+                  {t("portal.patrimony.foundingAct")}
                 </span>
                 <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Open League Baseball · código abierto
+                  {t("portal.patrimony.openSource")}
                 </span>
               </div>
 
@@ -68,22 +71,19 @@ export function PortalPatrimony() {
                 </div>
                 <div>
                   <span className="block font-label-caps text-label-caps uppercase text-gold">
-                    Proyecto fundacional
+                    {t("portal.patrimony.project")}
                   </span>
                   <h3 className="mt-0.5 font-display text-headline-sm uppercase">
-                    El juego, contado en datos abiertos
+                    {t("portal.patrimony.headline")}
                   </h3>
                   <p className="mt-1 font-label-caps text-label-caps uppercase text-band-muted">
-                    Anotación · estado en vivo · pitcheo en 3D
+                    {t("portal.patrimony.tagline")}
                   </p>
                 </div>
               </div>
 
               <p className="max-w-2xl font-body text-body-md text-band-muted">
-                Anotación, estado en vivo y una vista 3D del pitcheo para ligas que no tienen
-                presupuesto de Hawk-Eye. Sin cámaras también funciona: el registro de eventos es
-                el producto. El marcador se pliega desde un log append-only y el contrato es
-                público, versionado y verificable.
+                {t("portal.patrimony.body")}
               </p>
             </div>
 
@@ -94,19 +94,19 @@ export function PortalPatrimony() {
                     olb.event/1
                   </span>
                   <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                    Contrato versionado {CONTRACT_VERSION}
+                    {t("portal.patrimony.versionedContract", { version: CONTRACT_VERSION })}
                   </span>
                 </div>
                 <div>
                   <span className="block font-display text-title-lg text-gold">append-only</span>
                   <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                    Registro inmutable
+                    {t("portal.patrimony.immutable")}
                   </span>
                 </div>
                 <div>
                   <span className="block font-display text-title-lg text-gold">Apache-2.0</span>
                   <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                    Licencia de código
+                    {t("portal.patrimony.license")}
                   </span>
                 </div>
               </div>
@@ -118,13 +118,13 @@ export function PortalPatrimony() {
                   target="_blank"
                   className="inline-flex items-center gap-2 bg-gold px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band transition-colors hover:bg-band-ink"
                 >
-                  Leer el whitepaper ↗
+                  {t("portal.patrimony.readWhitepaper")}
                 </a>
                 <Link
                   href="/demo"
                   className="inline-flex items-center gap-2 border border-band-ink px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:bg-band-ink hover:text-band"
                 >
-                  Ver demostración <Arrow />
+                  {t("portal.common.viewDemo")} <Arrow />
                 </Link>
               </div>
             </div>
@@ -134,10 +134,10 @@ export function PortalPatrimony() {
             <div>
               <div className="flex items-center justify-between gap-2 border-b border-band-ink/20 pb-2">
                 <span className="font-label-caps text-label-caps uppercase text-gold">
-                  Archivo de gobierno
+                  {t("portal.patrimony.governance")}
                 </span>
                 <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Repositorios
+                  {t("portal.patrimony.repositories")}
                 </span>
               </div>
               <ul className="mt-3 space-y-2">
@@ -150,10 +150,10 @@ export function PortalPatrimony() {
                       className="block border-b border-band-ink/15 py-2 transition-colors hover:text-gold"
                     >
                       <span className="flex items-center justify-between gap-2 font-label-caps text-label-caps uppercase">
-                        {doc.label} <span aria-hidden="true">↗</span>
+                        {t(doc.labelKey)} <span aria-hidden="true">↗</span>
                       </span>
                       <span className="mt-0.5 block font-body text-body-sm text-band-muted">
-                        {doc.note}
+                        {t(doc.noteKey)}
                       </span>
                     </a>
                   </li>
@@ -161,14 +161,14 @@ export function PortalPatrimony() {
               </ul>
             </div>
             <div className="mt-4 flex items-center justify-between gap-2 border-t border-band-ink/20 pt-3 font-label-caps text-label-caps uppercase text-gold">
-              <span>Repositorio abierto</span>
+              <span>{t("portal.patrimony.openRepository")}</span>
               <a
                 href="https://github.com/beny0102"
                 rel="noreferrer"
                 target="_blank"
                 className="text-band-ink underline hover:text-gold"
               >
-                Abrir GitHub ↗
+                {t("portal.patrimony.openGithub")}
               </a>
             </div>
           </div>

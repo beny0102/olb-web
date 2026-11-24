@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import type { GameStatus, GameState } from "@/lib/types";
-import { STATUS_LABEL } from "@/lib/league";
+import { inningLabel } from "@/lib/format";
+import type { Translate } from "@/lib/i18n/types";
 
 const STATUS_TONE: Record<GameStatus, string> = {
   scheduled: "border border-line-strong bg-raised text-ink-muted",
@@ -11,9 +13,11 @@ const STATUS_TONE: Record<GameStatus, string> = {
 
 export function StatusBadge({
   status,
+  label,
   suffix,
 }: {
   status: GameStatus;
+  label: string;
   suffix?: string | null;
 }) {
   return (
@@ -21,7 +25,7 @@ export function StatusBadge({
       className={`inline-flex items-center gap-1 px-1.5 py-0.5 font-label-caps text-label-caps uppercase ${STATUS_TONE[status]}`}
     >
       {status === "live" ? <span className="size-1.5 bg-band-ink" /> : null}
-      {STATUS_LABEL[status]}
+      {label}
       {suffix ? <span className="opacity-80">· {suffix}</span> : null}
     </span>
   );
@@ -30,29 +34,27 @@ export function StatusBadge({
 export function InningMark({
   state,
   closedInning,
+  t,
 }: {
   state: GameState | null;
   closedInning?: number | null;
+  t: Translate;
 }) {
-  if (!state) return <span>Sin estado</span>;
+  if (!state) return <span>{t("portal.common.noState")}</span>;
   if (state.status === "final") {
-    return <span>Final / {closedInning ?? state.inning}</span>;
+    return (
+      <span>{t("portal.inning.final", { inning: closedInning ?? state.inning })}</span>
+    );
   }
   if (state.status === "scheduled") {
-    return <span>Programado</span>;
+    return <span>{t("portal.inning.scheduled")}</span>;
   }
   if (state.status === "suspended") {
     return (
-      <span>
-        Suspendido · {state.inning}.ª {state.half === "top" ? "alta" : "baja"}
-      </span>
+      <span>{t("portal.inning.suspended", { inning: inningLabel(state, t) })}</span>
     );
   }
-  return (
-    <span>
-      {state.inning}.ª {state.half === "top" ? "alta" : "baja"}
-    </span>
-  );
+  return <span>{inningLabel(state, t)}</span>;
 }
 
 export function SectionHeader({
@@ -63,7 +65,7 @@ export function SectionHeader({
 }: {
   kicker: string;
   title: string;
-  action?: React.ReactNode;
+  action?: ReactNode;
   id?: string;
 }) {
   return (

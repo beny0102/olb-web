@@ -1,3 +1,5 @@
+import type { Translate } from "@/lib/i18n/types";
+import { localized } from "./messages";
 import type { RulesProfile } from "./rules";
 import type { FieldingPosition, Lineup, RosterPlayer, TeamSide } from "./types";
 
@@ -61,6 +63,8 @@ export interface RosterLineupOptions {
    * "Cargar plantilla" button keeps the strict result.
    */
   fallback?: boolean;
+  /** Translator for the human-readable error, when the caller has one. */
+  t?: Translate;
 }
 
 /**
@@ -80,7 +84,11 @@ export function rosterToLineup(
   if (available.length < 9) {
     return {
       lineup: null,
-      error: "La plantilla no tiene 9 jugadores elegibles.",
+      error: localized(
+        options.t,
+        "scorer.roster.tooFew",
+        "La plantilla no tiene 9 jugadores elegibles.",
+      ),
     };
   }
 
@@ -88,7 +96,10 @@ export function rosterToLineup(
     available.find((player) => fieldingPosition(player.position) === "1") ??
     (options.fallback ? available[0] : undefined);
   if (!pitcher) {
-    return { lineup: null, error: "La plantilla no tiene pitcher." };
+    return {
+      lineup: null,
+      error: localized(options.t, "scorer.roster.noPitcher", "La plantilla no tiene pitcher."),
+    };
   }
 
   const positions = rules.dh
@@ -129,7 +140,12 @@ export function rosterToLineup(
   if (missing.length > 0) {
     return {
       lineup: null,
-      error: `La plantilla no tiene jugadores para: ${missing.join(", ")}.`,
+      error: localized(
+        options.t,
+        "scorer.roster.missingPositions",
+        `La plantilla no tiene jugadores para: ${missing.join(", ")}.`,
+        { positions: missing.join(", ") },
+      ),
     };
   }
 

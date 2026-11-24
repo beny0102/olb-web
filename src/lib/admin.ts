@@ -1,3 +1,4 @@
+import { createTranslator, type Translate } from "./i18n";
 import type {
   GameStatus,
   LeagueCompetition,
@@ -6,6 +7,8 @@ import type {
   LeagueSeason,
   LeagueTeamSeason,
 } from "./types";
+
+const es = createTranslator("es");
 
 /** `localStorage` key for the operator session. */
 export const ADMIN_TOKEN_KEY = "olb.admin.token";
@@ -447,32 +450,32 @@ export function toDateTimeLocalValue(value: string | null): string {
   )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-/** Spanish copy for a cancelled game that the API refuses to delete. */
-export function gameDeleteErrorMessage(detail: string | null): string {
+/** Copy for a cancelled game that the API refuses to delete. */
+export function gameDeleteErrorMessage(detail: string | null, t: Translate = es): string {
   if (detail === "game has events and cannot be deleted") {
-    return "El juego ya tiene eventos registrados y no se puede cancelar.";
+    return t("admin.delete.game.events");
   }
   if (detail === "only a scheduled game can be deleted") {
-    return "Solo se puede cancelar un juego programado.";
+    return t("admin.delete.game.notScheduled");
   }
-  return "El juego no se puede cancelar porque ya tiene actividad registrada.";
+  return t("admin.delete.game.activity");
 }
 
-/** Spanish copy for catalog deletes that the API refuses with `409`. */
-export function catalogDeleteErrorMessage(detail: string | null): string {
+/** Copy for catalog deletes that the API refuses with `409`. */
+export function catalogDeleteErrorMessage(detail: string | null, t: Translate = es): string {
   switch (detail) {
     case "season still has competitions, team seasons or games":
-      return "No se puede borrar: la temporada todavía tiene competencias, inscripciones o juegos.";
+      return t("admin.delete.catalog.season");
     case "competition still has team seasons or games":
-      return "No se puede borrar: la competencia todavía tiene equipos inscritos o juegos.";
+      return t("admin.delete.catalog.competition");
     case "team still has team seasons":
-      return "No se puede borrar: el equipo todavía está inscrito en una temporada.";
+      return t("admin.delete.catalog.team");
     case "team season still has games":
-      return "No se puede borrar: la inscripción todavía tiene juegos programados.";
+      return t("admin.delete.catalog.teamSeason");
     case "player still has roster entries; use force=true":
-      return "El jugador todavía tiene entradas de roster.";
+      return t("admin.delete.catalog.player");
     default:
-      return "No se puede borrar: el registro todavía tiene datos asociados.";
+      return t("admin.delete.catalog.generic");
   }
 }
 
@@ -497,43 +500,43 @@ export function orgAdminMemberships(memberships: AdminMembership[]): AdminMember
   );
 }
 
-/** Spanish copy for read failures and admin writes. The API speaks English. */
-export function adminErrorMessage(status: number): string {
+/** Copy for read failures and admin writes. The API speaks English. */
+export function adminErrorMessage(status: number, t: Translate = es): string {
   switch (status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha.";
+      return t("admin.error.connect");
     case 400:
-      return "La API rechazó los datos. Revisa los campos del formulario.";
+      return t("admin.error.badRequest");
     case 401:
-      return "La sesión no es válida o ha caducado. Vuelve a iniciar sesión.";
+      return t("admin.error.unauthorized");
     case 403:
-      return "No tienes permiso para esta operación.";
+      return t("admin.error.forbidden");
     case 404:
-      return "La referencia seleccionada ya no existe. Actualiza las listas.";
+      return t("admin.error.notFound");
     case 409:
-      return "Ya existe un registro con esos datos.";
+      return t("admin.error.conflict");
     case 500:
-      return "La API falló al guardar. Inténtalo de nuevo.";
+      return t("admin.error.server");
     default:
-      return `La API respondió con un error inesperado (${status}).`;
+      return t("admin.error.unknownStatus", { status });
   }
 }
 
-export function loginErrorMessage(status: number): string {
-  if (status === 401) return "Correo o contraseña incorrectos.";
-  return adminErrorMessage(status);
+export function loginErrorMessage(status: number, t: Translate = es): string {
+  if (status === 401) return t("admin.error.loginInvalid");
+  return adminErrorMessage(status, t);
 }
 
-const GAME_STATUS_LABELS: Record<GameStatus, string> = {
-  scheduled: "Programado",
-  live: "En vivo",
-  final: "Final",
-  suspended: "Suspendido",
-  forfeit: "Cedido",
+const GAME_STATUS_KEYS: Record<GameStatus, string> = {
+  scheduled: "admin.game.status.scheduled",
+  live: "admin.game.status.live",
+  final: "admin.game.status.final",
+  suspended: "admin.game.status.suspended",
+  forfeit: "admin.game.status.forfeit",
 };
 
-export function gameStatusLabel(status: GameStatus): string {
-  return GAME_STATUS_LABELS[status];
+export function gameStatusLabel(status: GameStatus, t: Translate = es): string {
+  return t(GAME_STATUS_KEYS[status]);
 }
 
 /** Convenience view over the records the console keeps after each create. */

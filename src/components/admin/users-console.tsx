@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import {
   ADMIN_TOKEN_KEY,
   type AdminIdentity,
@@ -31,6 +32,7 @@ import {
   ROLE_OPTIONS,
   SCOPE_TYPE_OPTIONS,
   USER_PASSWORD_MIN_LENGTH,
+  adminUsersErrorMessage,
   createMembership,
   createUser,
   createUserPayload,
@@ -43,6 +45,7 @@ import {
   mergeUsers,
   resetUserPassword,
   roleLabel,
+  scopeTypeLabel,
   teamSeasonScopeLabel,
   updateUserStatus,
   userStatusLabel,
@@ -50,6 +53,7 @@ import {
   validatePassword,
   validateUserForm,
   type CreateUserResponse,
+  type UserAdminAction,
   type MembershipDraft,
   type MembershipFormErrors,
   type MembershipFormValues,
@@ -57,6 +61,7 @@ import {
   type UserFormErrors,
   type UserFormValues,
 } from "@/lib/admin-users";
+import type { Translate } from "@/lib/i18n";
 import type {
   LeagueCompetition,
   LeagueSeason,
@@ -116,13 +121,15 @@ const SMALL_BUTTON =
 const SMALL_DANGER =
   "inline-flex min-h-9 items-center justify-center border border-line-strong px-3 font-label-caps text-label-caps uppercase text-accent transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-60";
 const EMPTY = "font-body text-body-sm text-ink-muted";
-const CREATE_MEMBERSHIP_REQUIRED =
-  "Añade al menos una membresía para crear el usuario.";
 
-function errorText(error: unknown): string {
+function errorText(
+  error: unknown,
+  t: Translate,
+  action: UserAdminAction = "read",
+): string {
   return error instanceof AdminApiError
-    ? error.message
-    : "Error inesperado. Inténtalo de nuevo.";
+    ? adminUsersErrorMessage(error.status, action, t)
+    : t("admin.error.unexpected");
 }
 
 function Field({
@@ -223,11 +230,16 @@ function ScopePicker({
   errors?: MembershipFormErrors;
   onChange: (next: MembershipDraft) => void;
 }) {
+  const { t } = useI18n();
   const scopes = options[value.scopeType];
 
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      <Field label="Tipo de ámbito" htmlFor={`${idPrefix}-scope-type`} error={errors?.scopeType}>
+      <Field
+        label={t("admin.users.scope.type")}
+        htmlFor={`${idPrefix}-scope-type`}
+        error={errors?.scopeType}
+      >
         <select
           id={`${idPrefix}-scope-type`}
           value={value.scopeType}
@@ -242,16 +254,16 @@ function ScopePicker({
         >
           {SCOPE_TYPE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {scopeTypeLabel(option.value, t)}
             </option>
           ))}
         </select>
       </Field>
       <Field
-        label="Ámbito"
+        label={t("admin.users.scope.scope")}
         htmlFor={`${idPrefix}-scope-id`}
         error={errors?.scopeId}
-        hint={scopes.length === 0 ? "No hay ámbitos cargados de este tipo." : undefined}
+        hint={scopes.length === 0 ? t("admin.users.scope.noScopes") : undefined}
       >
         <select
           id={`${idPrefix}-scope-id`}
@@ -259,7 +271,7 @@ function ScopePicker({
           onChange={(event) => onChange({ ...value, scopeId: event.target.value })}
           className={INPUT}
         >
-          <option value="">— Selecciona —</option>
+          <option value="">{t("admin.common.select")}</option>
           {scopes.map((scope) => (
             <option key={scope.id} value={scope.id}>
               {scope.label}
@@ -267,7 +279,7 @@ function ScopePicker({
           ))}
         </select>
       </Field>
-      <Field label="Rol" htmlFor={`${idPrefix}-role`} error={errors?.role}>
+      <Field label={t("admin.users.scope.role")} htmlFor={`${idPrefix}-role`} error={errors?.role}>
         <select
           id={`${idPrefix}-role`}
           value={value.role}
@@ -276,7 +288,7 @@ function ScopePicker({
         >
           {ROLE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {roleLabel(option.value, t)}
             </option>
           ))}
         </select>
@@ -292,6 +304,7 @@ function SessionCard({
   mode: "login" | "forbidden";
   message: string | null;
 }) {
+  const { t } = useI18n();
   const login = mode === "login";
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-12 md:px-8">
@@ -299,22 +312,26 @@ function SessionCard({
         <div className={login ? "h-1 bg-accent" : "h-1 bg-gold"} />
         <div className="p-6 md:p-8">
           <span className="font-label-caps text-label-caps uppercase text-accent">
-            {login ? "Acceso restringido" : "Acceso denegado"}
+            {login
+              ? t("admin.users.session.loginKicker")
+              : t("admin.users.session.forbiddenKicker")}
           </span>
-          <h1 className="mt-1 font-display text-headline-md uppercase text-ink">Usuarios</h1>
+          <h1 className="mt-1 font-display text-headline-md uppercase text-ink">
+            {t("admin.users.session.title")}
+          </h1>
           <p className="mt-2 font-body text-body-md text-ink-muted">
             {message ??
               (login
-                ? "Necesitas una sesión de administración para gestionar usuarios y membresías."
-                : "La cuenta no tiene una membresía org_admin en esta organización.")}
+                ? t("admin.users.session.loginMessage")
+                : t("admin.users.session.forbiddenMessage"))}
           </p>
           <p className="mt-3 font-body text-body-sm text-ink-muted">
             {login
-              ? "Inicia sesión en la consola y vuelve a esta página."
-              : "Pide acceso a la organización o usa la cuenta de administración."}
+              ? t("admin.users.session.loginHint")
+              : t("admin.users.session.forbiddenHint")}
           </p>
           <Link href="/admin" className={`${BUTTON} mt-6 w-full md:w-auto`}>
-            Ir a la consola
+            {t("admin.users.session.goToConsole")}
           </Link>
         </div>
       </section>
@@ -341,6 +358,7 @@ function CreateUserCard({
   const [draftMessage, setDraftMessage] = useState<Message>(null);
   const [message, setMessage] = useState<Message>(null);
   const [pending, setPending] = useState(false);
+  const { t } = useI18n();
 
   function update(field: keyof UserFormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -353,7 +371,7 @@ function CreateUserCard({
   }
 
   function addDraft() {
-    const nextErrors = validateMembershipForm(draft);
+    const nextErrors = validateMembershipForm(draft, t);
     setDraftErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
     const duplicate = drafts.some(
@@ -363,7 +381,7 @@ function CreateUserCard({
         row.role === draft.role,
     );
     if (duplicate) {
-      setDraftMessage({ kind: "error", text: "Esa membresía ya está en la lista." });
+      setDraftMessage({ kind: "error", text: t("admin.users.create.duplicate") });
       return;
     }
     setDrafts((current) => [...current, draft]);
@@ -379,7 +397,7 @@ function CreateUserCard({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateUserForm(values);
+    const nextErrors = validateUserForm(values, t);
     setErrors(nextErrors);
     setMessage(null);
     if (Object.keys(nextErrors).length > 0) return;
@@ -396,14 +414,22 @@ function CreateUserCard({
       setDraftMessage(null);
       setMessage({
         kind: "ok",
-        text: `Usuario creado con ${drafts.length} membresía${drafts.length === 1 ? "" : "s"}.`,
+        text: t(
+          drafts.length === 1
+            ? "admin.users.create.success.one"
+            : "admin.users.create.success.other",
+          { count: drafts.length },
+        ),
       });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
-        onAuthError(error.message);
+        onAuthError(errorText(error, t));
         return;
       }
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({
+        kind: "error",
+        text: errorText(error, t, "create-user"),
+      });
     } finally {
       setPending(false);
     }
@@ -412,22 +438,30 @@ function CreateUserCard({
   return (
     <Card
       testId="form-create-user"
-      kicker="Paso 1"
-      title="Crear usuario"
-      description="La cuenta recibe una contraseña inicial y al menos una membresía. Sin membresía no aparecería en esta lista ni podría iniciar sesión."
+      kicker={t("admin.users.create.step")}
+      title={t("admin.users.create.title")}
+      description={t("admin.users.create.description")}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Nombre" htmlFor="user-name" error={errors.name}>
+        <Field
+          label={t("admin.users.create.name")}
+          htmlFor="user-name"
+          error={errors.name}
+        >
           <input
             id="user-name"
             value={values.name}
             onChange={(event) => update("name", event.target.value)}
             maxLength={120}
             className={INPUT}
-            placeholder="Ana Pérez"
+            placeholder={t("admin.users.create.namePlaceholder")}
           />
         </Field>
-        <Field label="Correo" htmlFor="user-email" error={errors.email}>
+        <Field
+          label={t("admin.users.create.email")}
+          htmlFor="user-email"
+          error={errors.email}
+        >
           <input
             id="user-email"
             type="email"
@@ -436,13 +470,13 @@ function CreateUserCard({
             onChange={(event) => update("email", event.target.value)}
             maxLength={254}
             className={INPUT}
-            placeholder="ana@liga.olb"
+            placeholder={t("admin.users.create.emailPlaceholder")}
           />
         </Field>
         <Field
-          label="Contraseña inicial"
+          label={t("admin.users.create.password")}
           htmlFor="user-password"
-          hint={`Mínimo ${USER_PASSWORD_MIN_LENGTH} caracteres.`}
+          hint={t("admin.users.create.passwordHint", { min: USER_PASSWORD_MIN_LENGTH })}
           error={errors.password}
         >
           <input
@@ -457,14 +491,13 @@ function CreateUserCard({
 
         <div className="border-t border-line pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className={LABEL}>Membresías iniciales</span>
+            <span className={LABEL}>{t("admin.users.create.memberships")}</span>
             <span className="font-tabular-stats text-tabular-stats text-ink">
               {drafts.length}
             </span>
           </div>
           <p className="mt-1 font-body text-body-sm text-ink-muted">
-            Añade al menos una membresía. Una cuenta sin membresía no aparece en la lista al
-            recargar y no puede iniciar sesión.
+            {t("admin.users.create.membershipsDescription")}
           </p>
           <div className="mt-3">
             <ScopePicker
@@ -481,7 +514,7 @@ function CreateUserCard({
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button type="button" className={SMALL_BUTTON} onClick={addDraft}>
-              Añadir a la lista
+              {t("admin.users.create.add")}
             </button>
             <FormMessage message={draftMessage} />
           </div>
@@ -494,7 +527,7 @@ function CreateUserCard({
                   className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-b-0"
                 >
                   <span className="font-body text-body-sm text-ink">
-                    {roleLabel(row.role)} ·{" "}
+                    {roleLabel(row.role, t)} ·{" "}
                     {options[row.scopeType].find((scope) => scope.id === row.scopeId)?.label ??
                       row.scopeId}
                   </span>
@@ -503,7 +536,7 @@ function CreateUserCard({
                     className={SMALL_DANGER}
                     onClick={() => removeDraft(index)}
                   >
-                    Quitar
+                    {t("admin.users.create.remove")}
                   </button>
                 </li>
               ))}
@@ -518,7 +551,7 @@ function CreateUserCard({
             role="status"
             className="border-l-4 border-accent bg-accent-soft px-3 py-2 font-body text-body-sm text-ink"
           >
-            {CREATE_MEMBERSHIP_REQUIRED}
+            {t("admin.users.create.required")}
           </p>
         ) : null}
         <button
@@ -529,7 +562,7 @@ function CreateUserCard({
           }
           className={`${BUTTON} w-full`}
         >
-          {pending ? "Creando…" : "Crear usuario"}
+          {pending ? t("admin.users.create.pending") : t("admin.users.create.submit")}
         </button>
       </form>
     </Card>
@@ -553,10 +586,11 @@ function MembershipCard({
   const [errors, setErrors] = useState<MembershipFormErrors>({});
   const [message, setMessage] = useState<Message>(null);
   const [pending, setPending] = useState(false);
+  const { t } = useI18n();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateMembershipForm(values);
+    const nextErrors = validateMembershipForm(values, t);
     setErrors(nextErrors);
     setMessage(null);
     if (Object.keys(nextErrors).length > 0) return;
@@ -566,13 +600,16 @@ function MembershipCard({
       const membership = await createMembership(token, membershipPayload(values));
       onCreated(membership);
       setValues((current) => ({ ...current, scopeId: "" }));
-      setMessage({ kind: "ok", text: "Membresía añadida." });
+      setMessage({ kind: "ok", text: t("admin.users.membership.success") });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
-        onAuthError(error.message);
+        onAuthError(errorText(error, t));
         return;
       }
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({
+        kind: "error",
+        text: errorText(error, t, "create-membership"),
+      });
     } finally {
       setPending(false);
     }
@@ -581,15 +618,19 @@ function MembershipCard({
   return (
     <Card
       testId="form-membership"
-      kicker="Paso 2"
-      title="Añadir membresía"
-      description="El rol se aplica al ámbito elegido. Un usuario puede acumular varios roles."
+      kicker={t("admin.users.membership.step")}
+      title={t("admin.users.membership.title")}
+      description={t("admin.users.membership.description")}
     >
       {users.length === 0 ? (
-        <p className={EMPTY}>Crea un usuario antes de asignar membresías.</p>
+        <p className={EMPTY}>{t("admin.users.membership.empty")}</p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Usuario" htmlFor="membership-user" error={errors.userId}>
+          <Field
+            label={t("admin.users.membership.user")}
+            htmlFor="membership-user"
+            error={errors.userId}
+          >
             <select
               id="membership-user"
               value={values.userId}
@@ -604,7 +645,7 @@ function MembershipCard({
               }}
               className={INPUT}
             >
-              <option value="">— Selecciona —</option>
+              <option value="">{t("admin.common.select")}</option>
               {users.map((user) => (
                 <option key={user.id} value={user.id}>
                   {user.email} · {user.name}
@@ -630,7 +671,9 @@ function MembershipCard({
           />
           <FormMessage message={message} />
           <button type="submit" disabled={pending} className={`${BUTTON} w-full`}>
-            {pending ? "Añadiendo…" : "Añadir membresía"}
+            {pending
+              ? t("admin.users.membership.pending")
+              : t("admin.users.membership.submit")}
           </button>
         </form>
       )}
@@ -665,6 +708,7 @@ function UsersTable({
   const [removeTarget, setRemoveTarget] = useState<AdminMembership | null>(null);
   const [removeMessage, setRemoveMessage] = useState<Message>(null);
   const [removePending, setRemovePending] = useState(false);
+  const { t } = useI18n();
 
   const byUser = useMemo(() => {
     const map = new Map<string, AdminMembership[]>();
@@ -698,14 +742,22 @@ function UsersTable({
       onUserUpdated(updated);
       setMessage({
         kind: "ok",
-        text: `Usuario ${updated.email} ${next === "disabled" ? "deshabilitado" : "habilitado"}.`,
+        text: t(
+          next === "disabled"
+            ? "admin.users.status.disabled"
+            : "admin.users.status.enabled",
+          { email: updated.email },
+        ),
       });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
-        onAuthError(error.message);
+        onAuthError(errorText(error, t));
         return;
       }
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({
+        kind: "error",
+        text: errorText(error, t, "update-user"),
+      });
     } finally {
       setPendingUser(null);
     }
@@ -713,7 +765,7 @@ function UsersTable({
 
   async function submitPassword(event: FormEvent<HTMLFormElement>, user: AdminUser) {
     event.preventDefault();
-    const validation = validatePassword(passwordValue);
+    const validation = validatePassword(passwordValue, t);
     setPasswordError(validation);
     setPasswordMessage(null);
     if (validation) return;
@@ -724,14 +776,17 @@ function UsersTable({
       setPasswordValue("");
       setPasswordMessage({
         kind: "ok",
-        text: `Contraseña actualizada. Sesiones revocadas: ${result.sessionsRevoked}.`,
+        text: t("admin.users.password.success", { count: result.sessionsRevoked }),
       });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
-        onAuthError(error.message);
+        onAuthError(errorText(error, t));
         return;
       }
-      setPasswordMessage({ kind: "error", text: errorText(error) });
+      setPasswordMessage({
+        kind: "error",
+        text: errorText(error, t, "update-user"),
+      });
     } finally {
       setPasswordPending(false);
     }
@@ -745,13 +800,16 @@ function UsersTable({
       await deleteMembership(token, removeTarget.id);
       onMembershipRemoved(removeTarget.id);
       setRemoveTarget(null);
-      setMessage({ kind: "ok", text: "Membresía eliminada." });
+      setMessage({ kind: "ok", text: t("admin.users.remove.success") });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
-        onAuthError(error.message);
+        onAuthError(errorText(error, t));
         return;
       }
-      setRemoveMessage({ kind: "error", text: errorText(error) });
+      setRemoveMessage({
+        kind: "error",
+        text: errorText(error, t, "delete-membership"),
+      });
     } finally {
       setRemovePending(false);
     }
@@ -766,13 +824,13 @@ function UsersTable({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className="font-label-caps text-label-caps uppercase text-accent">
-              Cuentas
+              {t("admin.users.table.kicker")}
             </span>
             <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-              Usuarios y membresías
+              {t("admin.users.table.title")}
             </h2>
             <p className="mt-2 font-body text-body-sm text-ink-muted">
-              El estado deshabilita el acceso sin borrar la cuenta ni sus membresías.
+              {t("admin.users.table.description")}
             </p>
           </div>
           <span className="font-tabular-stats text-tabular-stats text-ink">{users.length}</span>
@@ -788,9 +846,13 @@ function UsersTable({
             className="mt-4 border-l-4 border-accent bg-accent-soft px-3 py-2"
           >
             <p className="font-body text-body-sm text-ink">
-              ¿Quitar el rol <strong>{roleLabel(removeTarget.role)}</strong> en{" "}
+              {t("admin.users.remove.confirmBefore")}{" "}
+              <strong>{roleLabel(removeTarget.role, t)}</strong>{" "}
+              {t("admin.users.remove.confirmMiddle")}{" "}
               <strong>{membershipScopeLabel(removeTarget, names)}</strong>
-              {removeUser ? ` de ${removeUser.email}` : ""}?
+              {removeUser
+                ? ` ${t("admin.users.remove.confirmFor", { email: removeUser.email })}`
+                : "?"}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
@@ -799,7 +861,9 @@ function UsersTable({
                 className={SMALL_DANGER}
                 onClick={() => void confirmRemove()}
               >
-                {removePending ? "Quitando…" : "Confirmar baja"}
+                {removePending
+                  ? t("admin.users.remove.pending")
+                  : t("admin.users.remove.confirmButton")}
               </button>
               <button
                 type="button"
@@ -810,7 +874,7 @@ function UsersTable({
                   setRemoveMessage(null);
                 }}
               >
-                Cancelar
+                {t("admin.users.remove.cancel")}
               </button>
             </div>
             <div className="mt-2">
@@ -821,7 +885,7 @@ function UsersTable({
 
         {users.length === 0 ? (
           <p className="mt-4 font-body text-body-sm text-ink-muted">
-            No hay usuarios para mostrar. Crea el primero.
+            {t("admin.users.page.empty")}
           </p>
         ) : (
           <div className="mt-4 w-full overflow-x-auto">
@@ -829,19 +893,19 @@ function UsersTable({
               <thead>
                 <tr className="border-b-2 border-band bg-table-head">
                   <th className="px-3 py-2 font-label-caps text-label-caps uppercase text-ink">
-                    Correo
+                    {t("admin.users.table.email")}
                   </th>
                   <th className="px-3 py-2 font-label-caps text-label-caps uppercase text-ink">
-                    Nombre
+                    {t("admin.users.table.name")}
                   </th>
                   <th className="px-3 py-2 font-label-caps text-label-caps uppercase text-ink">
-                    Estado
+                    {t("admin.users.table.status")}
                   </th>
                   <th className="px-3 py-2 font-label-caps text-label-caps uppercase text-ink">
-                    Membresías
+                    {t("admin.users.table.memberships")}
                   </th>
                   <th className="px-3 py-2 font-label-caps text-label-caps uppercase text-ink">
-                    Acciones
+                    {t("admin.users.table.actions")}
                   </th>
                 </tr>
               </thead>
@@ -873,13 +937,13 @@ function UsersTable({
                                 : "inline-flex border border-line-strong bg-surface px-2 py-0.5 font-label-caps text-label-caps uppercase text-ink-muted"
                             }
                           >
-                            {userStatusLabel(user.status)}
+                            {userStatusLabel(user.status, t)}
                           </span>
                         </td>
                         <td className="px-3 py-3">
                           {rows.length === 0 ? (
                             <span className="font-body text-body-sm text-accent">
-                              Sin membresía · no puede iniciar sesión
+                              {t("admin.users.table.noMembership")}
                             </span>
                           ) : (
                             <ul className="space-y-1.5">
@@ -889,21 +953,24 @@ function UsersTable({
                                   className="flex flex-wrap items-center gap-1.5"
                                 >
                                   <span className="border border-line-strong bg-raised px-1.5 py-0.5 font-label-caps text-label-caps uppercase text-ink">
-                                    {roleLabel(membership.role)}
+                                    {roleLabel(membership.role, t)}
                                   </span>
                                   <span className="font-body text-body-sm text-ink-muted">
                                     {membershipScopeLabel(membership, names)}
                                   </span>
                                   <button
                                     type="button"
-                                    aria-label={`Quitar ${roleLabel(membership.role)} en ${membershipScopeLabel(membership, names)}`}
+                                    aria-label={t("admin.users.table.removeAria", {
+                                      role: roleLabel(membership.role, t),
+                                      scope: membershipScopeLabel(membership, names),
+                                    })}
                                     className="font-label-caps text-[10px] uppercase tracking-[0.08em] text-accent underline underline-offset-2"
                                     onClick={() => {
                                       setRemoveTarget(membership);
                                       setRemoveMessage(null);
                                     }}
                                   >
-                                    Quitar
+                                    {t("admin.users.table.remove")}
                                   </button>
                                 </li>
                               ))}
@@ -918,14 +985,16 @@ function UsersTable({
                               disabled={pendingUser === user.id}
                               onClick={() => void toggleStatus(user)}
                             >
-                              {active ? "Deshabilitar" : "Habilitar"}
+                              {active
+                                ? t("admin.users.table.disable")
+                                : t("admin.users.table.enable")}
                             </button>
                             <button
                               type="button"
                               className={SMALL_BUTTON}
                               onClick={() => openPassword(user.id)}
                             >
-                              Contraseña
+                              {t("admin.users.table.password")}
                             </button>
                           </div>
                         </td>
@@ -939,9 +1008,11 @@ function UsersTable({
                             >
                               <div className="w-full md:max-w-sm">
                                 <Field
-                                  label="Nueva contraseña"
+                                  label={t("admin.users.password.new")}
                                   htmlFor={`password-${user.id}`}
-                                  hint={`Mínimo ${USER_PASSWORD_MIN_LENGTH} caracteres. La API revoca sus sesiones.`}
+                                  hint={t("admin.users.password.hint", {
+                                    min: USER_PASSWORD_MIN_LENGTH,
+                                  })}
                                   error={passwordError ?? undefined}
                                 >
                                   <input
@@ -960,7 +1031,9 @@ function UsersTable({
                                   disabled={passwordPending}
                                   className={SMALL_BUTTON}
                                 >
-                                  {passwordPending ? "Guardando…" : "Cambiar contraseña"}
+                                  {passwordPending
+                                    ? t("admin.common.saving")
+                                    : t("admin.users.password.change")}
                                 </button>
                                 <button
                                   type="button"
@@ -968,7 +1041,7 @@ function UsersTable({
                                   className={SMALL_BUTTON}
                                   onClick={() => openPassword(user.id)}
                                 >
-                                  Cerrar
+                                  {t("admin.users.password.close")}
                                 </button>
                               </div>
                             </form>
@@ -1002,6 +1075,7 @@ export function UsersConsole() {
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
   const [catalog, setCatalog] = useState<ScopeCatalog>(EMPTY_CATALOG);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const { t } = useI18n();
 
   const handleAuthError = useCallback((message: string) => {
     try {
@@ -1052,13 +1126,13 @@ export function UsersConsole() {
             // Ignore storage failures.
           }
         }
-        setBootError(errorText(error));
+        setBootError(errorText(error, t));
         setPhase("login");
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (phase !== "ready" || !token || !organizationId) return;
@@ -1086,7 +1160,7 @@ export function UsersConsole() {
           setPhase("forbidden");
           return;
         }
-        setLoadError(errorText(error));
+        setLoadError(errorText(error, t));
       }
     }
 
@@ -1113,7 +1187,7 @@ export function UsersConsole() {
         setCatalog({ organizations, seasons, competitions, teamSeasons });
       } catch (error) {
         if (cancelled) return;
-        setCatalogError(errorText(error));
+        setCatalogError(errorText(error, t));
       }
     }
 
@@ -1122,7 +1196,7 @@ export function UsersConsole() {
     return () => {
       cancelled = true;
     };
-  }, [phase, token, organizationId, reloadNonce, handleAuthError]);
+  }, [phase, token, organizationId, reloadNonce, handleAuthError, t]);
 
   const names = useMemo<ScopeNames>(
     () => ({
@@ -1178,7 +1252,9 @@ export function UsersConsole() {
   if (phase === "booting") {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 py-16 md:px-8">
-        <p className="font-body text-body-md text-ink-muted">Comprobando sesión…</p>
+        <p className="font-body text-body-md text-ink-muted">
+          {t("admin.session.checking")}
+        </p>
       </div>
     );
   }
@@ -1202,7 +1278,7 @@ export function UsersConsole() {
         <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-accent px-2 py-1 font-label-caps text-label-caps uppercase text-band-ink">
-              Usuarios y permisos
+              {t("admin.users.page.badge")}
             </span>
             <span className="font-label-caps text-label-caps uppercase text-band-muted">
               org_admin · {identity?.user.email}
@@ -1211,24 +1287,23 @@ export function UsersConsole() {
           <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <h1 className="font-display text-display-hero-mobile uppercase sm:text-display-hero">
-                Usuarios
+                {t("admin.users.page.title")}
               </h1>
               <p className="mt-4 max-w-3xl font-body text-body-md text-band-muted">
-                Cuentas, estado y membresías por ámbito. Cada membresía concede un rol sobre una
-                organización, una competencia o un equipo en temporada.
+                {t("admin.users.page.description")}
               </p>
             </div>
             <Link
               href="/admin"
               className="inline-flex min-h-12 shrink-0 items-center border border-band-muted px-4 font-label-caps text-label-caps uppercase text-band-ink transition-colors hover:border-gold"
             >
-              Volver a la consola
+              {t("admin.users.page.back")}
             </Link>
           </div>
           <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-            <Stat label="Usuarios" value={users.length} />
-            <Stat label="Membresías" value={memberships.length} />
-            <Stat label="Organización" value={organizationName} />
+            <Stat label={t("admin.users.page.statUsers")} value={users.length} />
+            <Stat label={t("admin.users.page.statMemberships")} value={memberships.length} />
+            <Stat label={t("admin.users.page.statOrganization")} value={organizationName} />
           </div>
         </div>
       </section>
@@ -1241,21 +1316,20 @@ export function UsersConsole() {
         ) : null}
         {catalogError ? (
           <div className="mb-6 border-l-4 border-gold bg-surface-low px-4 py-3 font-body text-body-sm text-ink">
-            No se pudieron cargar todos los ámbitos: {catalogError} Las listas de selección
-            pueden estar incompletas.
+            {t("admin.users.page.catalogError", { error: catalogError })}
           </div>
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="font-body text-body-sm text-ink-muted">
-            Los usuarios sin membresía existen, pero no pueden iniciar sesión en ningún ámbito.
+            {t("admin.users.page.note")}
           </p>
           <button
             type="button"
             className={SECONDARY}
             onClick={() => setReloadNonce((value) => value + 1)}
           >
-            Actualizar listas
+            {t("admin.users.page.refresh")}
           </button>
         </div>
 

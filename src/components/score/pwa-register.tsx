@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { isScorePath, SCORE_SW_EVENT, SCORE_SW_PATH } from "@/lib/score";
 
 type SwState = "registered" | "unsupported" | "error";
@@ -18,6 +19,8 @@ function emit(state: SwState, message?: string) {
  * Portal pages never mount this component and never install a worker.
  */
 export function ScorePwaRegister() {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!isScorePath(window.location.pathname)) return;
 
@@ -34,7 +37,7 @@ export function ScorePwaRegister() {
         if (!cancelled) emit("registered");
       } catch (error) {
         if (!cancelled) {
-          emit("error", error instanceof Error ? error.message : "No se pudo registrar el service worker.");
+          emit("error", error instanceof Error ? error.message : t("scorer.sw.registerError"));
         }
       }
     }
@@ -44,7 +47,7 @@ export function ScorePwaRegister() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   return null;
 }

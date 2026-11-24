@@ -1,4 +1,5 @@
 import type { Event } from "@olb/contract/types";
+import type { Translate } from "@/lib/i18n/types";
 import {
   clearToken,
   getToken,
@@ -7,6 +8,7 @@ import {
   type Membership,
 } from "./auth";
 import type { GameState, GameStatus } from "./fold";
+import { localized } from "./messages";
 import { DEFAULT_RULES, normalizeRules } from "./rules";
 import type {
   Coverage,
@@ -131,14 +133,36 @@ export interface Proposal {
 }
 
 /** A failed request with the HTTP status, or 0 when the network never answered. */
+export type ApiErrorCode =
+  | "invalid"
+  | "session"
+  | "forbidden"
+  | "notFound"
+  | "conflict"
+  | "server"
+  | "request"
+  | "timeout"
+  | "network"
+  | "credentials";
+
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: ApiErrorCode;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: ApiErrorCode = "request") {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
+}
+
+/** Localized copy for an API failure; null when the value is not an ApiError. */
+export function apiErrorLabel(caught: unknown, t?: Translate): string | null {
+  if (!(caught instanceof ApiError)) return null;
+  return localized(t, `scorer.api.error.${caught.code}`, caught.message, {
+    status: caught.status,
+  });
 }
 
 /**
@@ -155,25 +179,25 @@ export function apiBase(): string {
   return "http://localhost:3001";
 }
 
-function messageForStatus(status: number): string {
+function messageForStatus(status: number): { message: string; code: ApiErrorCode } {
   switch (status) {
     case 400:
-      return "Los datos del juego no son válidos.";
+      return { message: "Los datos del juego no son válidos.", code: "invalid" };
     case 401:
-      return "Tu sesión venció. Inicia sesión de nuevo.";
+      return { message: "Tu sesión venció. Inicia sesión de nuevo.", code: "session" };
     case 403:
-      return "No tienes permiso para esta acción.";
+      return { message: "No tienes permiso para esta acción.", code: "forbidden" };
     case 404:
-      return "No encontramos ese juego.";
+      return { message: "No encontramos ese juego.", code: "notFound" };
     case 409:
-      return "Ese juego ya existe o ya tiene eventos.";
+      return { message: "Ese juego ya existe o ya tiene eventos.", code: "conflict" };
     case 500:
     case 502:
     case 503:
     case 504:
-      return "El servidor tuvo un problema. Inténtalo de nuevo.";
+      return { message: "El servidor tuvo un problema. Inténtalo de nuevo.", code: "server" };
     default:
-      return `No pudimos completar la solicitud (${status}).`;
+      return { message: `No pudimos completar la solicitud (${status}).`, code: "request" };
   }
 }
 
@@ -202,14 +226,15 @@ export async function fetchJson<T>(path: string, init: RequestInit = {}): Promis
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new ApiError(0, "El servidor tardó demasiado en responder.");
+      throw new ApiError(0, "El servidor tardó demasiado en responder.", "timeout");
     }
-    throw new ApiError(0, "No pudimos conectar con el servidor. Revisa tu conexión.");
+    throw new ApiError(0, "No pudimos conectar con el servidor. Revisa tu conexión.", "network");
   }
 
   if (!response.ok) {
     if (response.status === 401) notifyAuthExpired();
-    throw new ApiError(response.status, messageForStatus(response.status));
+    const failure = messageForStatus(response.status);
+    throw new ApiError(response.status, failure.message, failure.code);
   }
 
   return (await response.json()) as T;
@@ -229,7 +254,7 @@ export async function login(input: LoginInput): Promise<AuthSession> {
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      throw new ApiError(401, "Correo o contraseña incorrectos.");
+      throw new ApiError(401, "Correo o contraseña incorrectos.", "credentials");
     }
     throw error;
   }

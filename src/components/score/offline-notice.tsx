@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import {
   SCORE_OFFLINE_SHELL_EVENT,
   SCORE_OFFLINE_SHELL_MARKER,
@@ -30,6 +31,7 @@ async function consumeShellMarker(): Promise<boolean> {
 }
 
 export function ScoreOfflineNotice() {
+  const { t } = useI18n();
   const [offline, setOffline] = useState(false);
   const [shellFallback, setShellFallback] = useState(false);
 
@@ -77,8 +79,8 @@ export function ScoreOfflineNotice() {
       className="border-b border-gold bg-band px-margin py-space-sm font-body text-body-sm text-band-ink"
     >
       {shellFallback
-        ? "Sin conexión y este juego no se había abierto en este dispositivo. Se muestra el inicio guardado del anotador; abre el juego una vez con red para anotarlo sin conexión."
-        : "Sin conexión. Las jugadas se guardan en este dispositivo."}
+        ? t("scorer.offline.shellFallback")
+        : t("scorer.offline.playing")}
     </div>
   );
 }

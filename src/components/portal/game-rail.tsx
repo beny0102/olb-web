@@ -4,53 +4,64 @@ import {
   eventDetail,
   eventTitle,
   formatScheduledStart,
+  formatTime,
   inningLabel,
   outsLabel,
   sourceLabel,
 } from "@/lib/format";
 import {
   coverageLabel,
-  formatTime,
   gameStatus,
   isSummaryGame,
   lastClosedInning,
   lastEvent,
   lastPitch,
   scoreOf,
-  SUMMARY_NOTE,
+  summaryNote,
   teamAbbr,
   type PortalGame,
 } from "@/lib/league";
 import type { GameStatus } from "@/lib/types";
+import { LOCALE_TAG } from "@/lib/i18n/config";
+import type { Translate } from "@/lib/i18n/types";
+import { getI18n } from "@/lib/i18n/server";
 import { Arrow, StatusBadge } from "./primitives";
 
-function baseLabel(entry: PortalGame): string {
+function baseLabel(entry: PortalGame, t: Translate): string {
   const bases = entry.state?.bases;
-  if (!bases) return "Sin estado de bases";
+  if (!bases) return t("portal.rail.noBaseState");
   const occupied: string[] = [];
-  if (bases.first) occupied.push("1.ª");
-  if (bases.second) occupied.push("2.ª");
-  if (bases.third) occupied.push("3.ª");
-  return occupied.length > 0 ? `Bases: ${occupied.join(", ")}` : "Bases vacías";
+  if (bases.first) occupied.push(t("portal.rail.baseFirst"));
+  if (bases.second) occupied.push(t("portal.rail.baseSecond"));
+  if (bases.third) occupied.push(t("portal.rail.baseThird"));
+  return occupied.length > 0
+    ? t("portal.rail.bases", { bases: occupied.join(", ") })
+    : t("portal.rail.basesEmpty");
 }
 
-function railSuffix(status: GameStatus, entry: PortalGame): string {
-  if (isSummaryGame(entry)) return `Final · ${coverageLabel(entry)}`;
+function railSuffix(status: GameStatus, entry: PortalGame, t: Translate): string {
+  if (isSummaryGame(entry)) {
+    return t("portal.slate.finalCoverage", { coverage: coverageLabel(entry, t) });
+  }
   const state = entry.state;
   switch (status) {
     case "live":
-      return state ? `${inningLabel(state)} · ${outsLabel(state.outs)}` : "Sin jugadas";
+      return state
+        ? `${inningLabel(state, t)} · ${outsLabel(state.outs, t)}`
+        : t("portal.rail.noPlays");
     case "final": {
       const inning = lastClosedInning(entry.events) ?? state?.inning;
-      if (inning == null) return "Final";
-      return `Final · ${inning === 1 ? "1 entrada" : `${inning} entradas`}`;
+      if (inning == null) return t("portal.rail.final");
+      return inning === 1
+        ? t("portal.rail.finalOne", { count: inning })
+        : t("portal.rail.finalOther", { count: inning });
     }
     case "suspended":
-      return "Suspendido";
+      return t("portal.status.suspended");
     case "scheduled":
-      return "Programado";
+      return t("portal.inning.scheduled");
     default:
-      return "Incomparecencia";
+      return t("portal.status.forfeit");
   }
 }
 
@@ -62,7 +73,17 @@ function syntheticPoint(pitchNo: number): { x: number; y: number } {
   };
 }
 
-function StrikeZone({ pitchNo, label }: { pitchNo: number | null; label: string }) {
+function StrikeZone({
+  pitchNo,
+  label,
+  synthetic,
+  noVision,
+}: {
+  pitchNo: number | null;
+  label: string;
+  synthetic: string;
+  noVision: string;
+}) {
   const point = syntheticPoint(pitchNo ?? 1);
   return (
     <div className="relative flex h-56 w-full items-center justify-center overflow-hidden border border-line bg-surface-low p-4">
@@ -88,17 +109,18 @@ function StrikeZone({ pitchNo, label }: { pitchNo: number | null; label: string 
       </svg>
       <span className="absolute bottom-2 right-2 bg-accent px-1.5 py-1 text-right text-band-ink">
         <span className="block font-label-caps text-label-caps uppercase">
-          Trayectoria sintética
+          {synthetic}
         </span>
         <span className="block font-label-caps text-label-caps uppercase text-band-ink/80">
-          Sin track de visión
+          {noVision}
         </span>
       </span>
     </div>
   );
 }
 
-export function PortalGameRail({ entry }: { entry: PortalGame }) {
+export async function PortalGameRail({ entry }: { entry: PortalGame }) {
+  const { locale, t } = await getI18n();
   const status = gameStatus(entry);
   const state = entry.state;
   const summary = isSummaryGame(entry);
@@ -107,24 +129,27 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
   const event = lastEvent(entry);
   const pitchLabel =
     pitch && pitch.type === "pitch"
-      ? `Pitcheo #${pitch.payload.pitchNo} · ${callLabel(pitch.payload.call)}`
-      : "Sin lanzamientos registrados";
+      ? t("portal.rail.pitch", {
+          pitch: pitch.payload.pitchNo,
+          call: callLabel(pitch.payload.call, t),
+        })
+      : t("portal.rail.noPitches");
   const pitchNo = pitch && pitch.type === "pitch" ? pitch.payload.pitchNo : null;
   const pitchType = pitch && pitch.type === "pitch" ? pitch.payload.pitchType : undefined;
 
   return (
     <aside
-      aria-label="Estado del juego destacado"
+      aria-label={t("portal.rail.label")}
       className="flex h-full flex-col overflow-hidden border border-line-strong bg-raised"
     >
       <div
         className={`flex items-center justify-between gap-2 px-3 py-2 text-band-ink ${status === "live" ? "bg-accent" : "bg-band"}`}
       >
         <span className="font-label-caps text-label-caps uppercase">
-          {status === "live" ? "Turno en vivo" : "Acta del partido"}
+          {status === "live" ? t("portal.rail.live") : t("portal.rail.record")}
         </span>
         <span className="font-label-caps text-label-caps uppercase">
-          {railSuffix(status, entry)}
+          {railSuffix(status, entry, t)}
         </span>
       </div>
 
@@ -141,6 +166,7 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
           <div className="flex flex-col items-center gap-1 px-2">
             <StatusBadge
               status={status}
+              label={t(`portal.status.${status}`)}
               suffix={
                 !summary && state && state.status !== "scheduled"
                   ? String(
@@ -171,10 +197,10 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
           <div className="border-l-4 border-accent bg-surface-low p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-label-caps text-label-caps uppercase text-accent">
-                Resultado final
+                {t("portal.common.finalResult")}
               </span>
               <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-                {coverageLabel(entry)}
+                {coverageLabel(entry, t)}
               </span>
             </div>
             <p className="mt-1 font-display text-title-lg uppercase text-ink">
@@ -182,7 +208,7 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
               {score ? score.home : "—"} {teamAbbr(entry.game.homeTeam)}
             </p>
             <p className="mt-2 border-t border-line pt-2 font-body text-body-sm text-ink-muted">
-              {SUMMARY_NOTE}
+              {summaryNote(t)}
             </p>
           </div>
         ) : null}
@@ -191,31 +217,44 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
           <>
             <div className="flex items-center justify-between gap-2">
               <span className="font-label-caps text-label-caps uppercase text-ink">
-                Zona de strike
+                {t("portal.rail.strikeZone")}
               </span>
               <span className="font-label-caps text-label-caps uppercase text-ink-muted">
                 {pitchLabel}
               </span>
             </div>
 
-            <StrikeZone pitchNo={pitchNo} label={`Zona de strike con una trayectoria sintética para el pitcheo ${pitchNo ?? "sin registro"}.`} />
+            <StrikeZone
+              pitchNo={pitchNo}
+              label={t("portal.rail.strikeZoneLabel", {
+                pitch: pitchNo ?? t("portal.rail.noPitchRecord"),
+              })}
+              synthetic={t("portal.rail.synthetic")}
+              noVision={t("portal.rail.noVision")}
+            />
 
             <dl className="grid grid-cols-2 gap-2">
               <div className="border-l-2 border-line-strong bg-surface-low p-2">
-                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Cuenta</dt>
+                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                  {t("portal.common.count")}
+                </dt>
                 <dd className="font-display text-title-lg text-ink">
                   {state ? `${state.count.balls}-${state.count.strikes}` : "—"}
                 </dd>
               </div>
               <div className="border-l-2 border-accent bg-surface-low p-2">
-                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Outs</dt>
+                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                  {t("portal.common.outs")}
+                </dt>
                 <dd className="font-display text-title-lg text-ink">
-                  {state ? outsLabel(state.outs) : "—"}
+                  {state ? outsLabel(state.outs, t) : "—"}
                 </dd>
               </div>
               <div className="col-span-2 border-l-2 border-line-strong bg-surface-low p-2">
-                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Bases</dt>
-                <dd className="font-body text-body-sm font-semibold text-ink">{baseLabel(entry)}</dd>
+                <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                  {t("portal.common.bases")}
+                </dt>
+                <dd className="font-body text-body-sm font-semibold text-ink">{baseLabel(entry, t)}</dd>
               </div>
             </dl>
           </>
@@ -224,14 +263,16 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
         {!summary && (status === "final" || status === "forfeit") ? (
           <div className="border-l-4 border-band bg-surface-low p-3">
             <span className="block font-label-caps text-label-caps uppercase text-accent">
-              Resultado final
+              {t("portal.common.finalResult")}
             </span>
             <p className="mt-1 font-display text-title-lg uppercase text-ink">
               {teamAbbr(entry.game.awayTeam)} {score ? score.away : "—"}–
               {score ? score.home : "—"} {teamAbbr(entry.game.homeTeam)}
             </p>
             <dl className="mt-2 flex items-baseline justify-between gap-2 border-t border-line pt-2">
-              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Entradas</dt>
+              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                {t("portal.common.innings")}
+              </dt>
               <dd className="font-display text-title-lg text-ink">
                 {lastClosedInning(entry.events) ?? state?.inning ?? "—"}
               </dd>
@@ -242,15 +283,20 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
         {!summary && status === "scheduled" ? (
           <dl className="grid gap-2">
             <div className="border-l-2 border-line-strong bg-surface-low p-2">
-              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Inicio</dt>
+              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                {t("portal.common.start")}
+              </dt>
               <dd className="font-body text-body-sm font-semibold text-ink">
-                {formatScheduledStart(entry.game.scheduledStart) ?? "Por confirmar"}
+                {formatScheduledStart(entry.game.scheduledStart, LOCALE_TAG[locale]) ??
+                  t("portal.common.tbd")}
               </dd>
             </div>
             <div className="border-l-2 border-line-strong bg-surface-low p-2">
-              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Sede</dt>
+              <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+                {t("portal.common.venue")}
+              </dt>
               <dd className="font-body text-body-sm font-semibold text-ink">
-                {entry.game.venue ?? "Por confirmar"}
+                {entry.game.venue ?? t("portal.common.tbd")}
               </dd>
             </div>
           </dl>
@@ -258,22 +304,25 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
 
         <div className="border-t border-line pt-2">
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-            Último evento
+            {t("portal.common.lastEvent")}
           </span>
           {summary ? (
-            <p className="mt-0.5 font-body text-body-sm text-ink-muted">{SUMMARY_NOTE}</p>
+            <p className="mt-0.5 font-body text-body-sm text-ink-muted">{summaryNote(t)}</p>
           ) : (
             <>
               <p className="mt-0.5 font-display text-title-lg uppercase text-ink">
-                {event ? eventTitle(event) : "Sin eventos registrados"}
+                {event ? eventTitle(event, t) : t("portal.common.noEventsRecorded")}
               </p>
               {event ? (
                 <p className="mt-0.5 font-body text-body-sm text-ink-muted">
-                  {eventDetail(event) ?? `Secuencia ${event.seq}`} · {formatTime(event.occurredAt)} · {sourceLabel(event.source)}
+                  {eventDetail(event, t) ?? t("portal.common.sequence", { seq: event.seq })} ·{" "}
+                  {formatTime(event.occurredAt, LOCALE_TAG[locale])} · {sourceLabel(event.source, t)}
                 </p>
               ) : null}
               {pitchType ? (
-                <p className="mt-0.5 font-body text-body-sm text-ink-muted">Tipo registrado: {pitchType}</p>
+                <p className="mt-0.5 font-body text-body-sm text-ink-muted">
+                  {t("portal.rail.pitchType", { type: pitchType })}
+                </p>
               ) : null}
             </>
           )}
@@ -283,7 +332,7 @@ export function PortalGameRail({ entry }: { entry: PortalGame }) {
           href={`/games/${entry.game.id}`}
           className="mt-auto inline-flex w-full items-center justify-center gap-2 border-b-2 border-transparent bg-band px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
         >
-          Ver expediente completo <Arrow />
+          {t("portal.rail.fullRecord")} <Arrow />
         </Link>
       </div>
     </aside>

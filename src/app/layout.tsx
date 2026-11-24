@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Hanken_Grotesk } from "next/font/google";
+import { I18nProvider } from "@/components/i18n-provider";
+import { getI18n } from "@/lib/i18n/server";
+import { LOCALE_TAG } from "@/lib/i18n/config";
 import "@/theme/tokens.css";
 import "@/theme/leagues/metropolitana.css";
 import "@/theme/teams.css";
@@ -19,27 +22,36 @@ const hanken = Hanken_Grotesk({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Open League Baseball",
-    template: "%s · Open League Baseball",
-  },
-  description:
-    "Anotación, gestión de liga y visualización de juego para ligas de beisbol que no tienen presupuesto de Hawk-Eye.",
-  applicationName: "Open League Baseball",
-  openGraph: {
-    title: "Open League Baseball",
-    description: "Beisbol amateur con datos abiertos: anotación, estado en vivo y pitcheo en 3D.",
-    siteName: "Open League Baseball",
-    locale: "es_MX",
-    type: "website",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getI18n();
+  const appName = t("common.appName");
+  return {
+    title: {
+      default: appName,
+      template: t("common.metadata.titleTemplate"),
+    },
+    description: t("common.metadata.description"),
+    applicationName: appName,
+    openGraph: {
+      title: appName,
+      description: t("common.metadata.ogDescription"),
+      siteName: appName,
+      locale: LOCALE_TAG[locale],
+      type: "website",
+    },
+  };
+}
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const { locale } = await getI18n();
+
   return (
-    <html lang="es" className={`${barlow.variable} ${hanken.variable}`}>
-      <body>{children}</body>
+    <html lang={locale} className={`${barlow.variable} ${hanken.variable}`}>
+      <body>
+        <I18nProvider locale={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

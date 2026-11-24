@@ -13,6 +13,7 @@ import {
   fetchLeagueStandings,
   fetchLeagueTeams,
 } from "./league-api";
+import { APP_TIME_ZONE } from "./i18n/config";
 import type {
   Event,
   GameRecord,
@@ -26,6 +27,7 @@ import type {
   Standings,
   StandingsTeam,
 } from "./types";
+import type { Translate } from "./i18n/types";
 
 export const CONTRACT_VERSION = "0.1.0";
 
@@ -193,21 +195,22 @@ export function isSummaryGame(entry: PortalGame): boolean {
   return entry.league !== undefined && entry.league.coverage !== "full";
 }
 
-export function coverageLabel(entry: PortalGame): string {
-  if (entry.league?.coverage === "summary") return "Resumen";
-  if (entry.league?.coverage === "external") return "Fuente externa";
-  return "Acta completa";
+export function coverageLabel(entry: PortalGame, t?: Translate): string {
+  if (entry.league?.coverage === "summary") {
+    return t?.("portal.summary.coverageSummary") ?? "Resumen";
+  }
+  if (entry.league?.coverage === "external") {
+    return t?.("portal.summary.coverageExternal") ?? "Fuente externa";
+  }
+  return t?.("portal.common.fullRecord") ?? "Acta completa";
 }
 
 export const SUMMARY_NOTE = "Sin play-by-play (cobertura resumen)";
 
-export const STATUS_LABEL: Record<GameStatus, string> = {
-  scheduled: "PRÓXIMO",
-  live: "EN VIVO",
-  final: "FINAL",
-  suspended: "SUSPENDIDO",
-  forfeit: "FORFAIT",
-};
+/** Localized version of `SUMMARY_NOTE`; the constant stays for legacy callers. */
+export function summaryNote(t?: Translate): string {
+  return t?.("portal.summary.note") ?? SUMMARY_NOTE;
+}
 
 function byCreatedDesc(a: PortalGame, b: PortalGame): number {
   return b.game.createdAt.localeCompare(a.game.createdAt);
@@ -349,7 +352,7 @@ export function teamFromSlug(slug: string, names: readonly string[]): string | n
  * Honest headline for the featured game: the last described ball in play wins;
  * otherwise name the state instead of claiming the log is empty.
  */
-export function gameHeadline(entry: PortalGame): string {
+export function gameHeadline(entry: PortalGame, t?: Translate): string {
   const play = lastBallInPlay(entry);
   if (play && play.type === "ball_in_play" && play.payload.description?.trim()) {
     return play.payload.description;
@@ -362,7 +365,11 @@ export function gameHeadline(entry: PortalGame): string {
   if (status === "live" || status === "final") {
     const score = scoreOf(entry);
     const line = score ? `${score.away}–${score.home}` : "—–—";
-    return `${status === "live" ? "EN VIVO" : "FINAL"}: ${away} ${line} ${home}`;
+    const label =
+      status === "live"
+        ? (t?.("portal.status.live") ?? "EN VIVO")
+        : (t?.("portal.status.final") ?? "FINAL");
+    return `${label}: ${away} ${line} ${home}`;
   }
 
   return `${entry.game.awayTeam} vs ${entry.game.homeTeam}`;
@@ -383,6 +390,7 @@ export function formatTime(value: string | Date): string {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
+    timeZone: APP_TIME_ZONE,
   }).format(typeof value === "string" ? new Date(value) : value);
 }
 

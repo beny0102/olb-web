@@ -6,7 +6,10 @@ import {
   type AdminScopeType,
   type AdminUser,
 } from "./admin";
+import { createTranslator, type Translate } from "./i18n";
 import type { LeagueTeamSeason } from "./types";
+
+const es = createTranslator("es");
 
 /**
  * Browser-only client for the `/admin/users` and `/admin/memberships` routes.
@@ -107,31 +110,34 @@ export const ROLE_OPTIONS: readonly RoleOption[] = [
   { value: "viewer", label: "Lector" },
 ];
 
-const ROLE_LABELS: Record<AdminRole, string> = {
-  org_admin: "Admin. de organización",
-  competition_admin: "Admin. de competencia",
-  team_admin: "Admin. de equipo",
-  scorer: "Anotador",
-  verifier: "Verificador",
-  viewer: "Lector",
+const ROLE_KEYS: Record<AdminRole, string> = {
+  org_admin: "admin.role.orgAdmin",
+  competition_admin: "admin.role.competitionAdmin",
+  team_admin: "admin.role.teamAdmin",
+  scorer: "admin.role.scorer",
+  verifier: "admin.role.verifier",
+  viewer: "admin.role.viewer",
 };
 
-const SCOPE_TYPE_LABELS: Record<AdminScopeType, string> = {
-  organization: "Organización",
-  competition: "Competencia",
-  team_season: "Equipo en temporada",
+const SCOPE_TYPE_KEYS: Record<AdminScopeType, string> = {
+  organization: "admin.scope.organization",
+  competition: "admin.scope.competition",
+  team_season: "admin.scope.teamSeason",
 };
 
-export function roleLabel(role: AdminRole): string {
-  return ROLE_LABELS[role];
+export function roleLabel(role: AdminRole, t: Translate = es): string {
+  return t(ROLE_KEYS[role]);
 }
 
-export function scopeTypeLabel(scopeType: AdminScopeType): string {
-  return SCOPE_TYPE_LABELS[scopeType];
+export function scopeTypeLabel(scopeType: AdminScopeType, t: Translate = es): string {
+  return t(SCOPE_TYPE_KEYS[scopeType]);
 }
 
-export function userStatusLabel(status: AdminUser["status"]): string {
-  return status === "active" ? "Activo" : "Deshabilitado";
+export function userStatusLabel(
+  status: AdminUser["status"],
+  t: Translate = es,
+): string {
+  return status === "active" ? t("admin.userStatus.active") : t("admin.userStatus.disabled");
 }
 
 /** Readable label for a team season: `Tiburones · Zona Norte`. */
@@ -178,45 +184,52 @@ export function mergeMemberships(
   return [...byId.values()];
 }
 
-export function validatePassword(password: string): string | null {
+export function validatePassword(
+  password: string,
+  t: Translate = es,
+): string | null {
   return password.length < USER_PASSWORD_MIN_LENGTH
-    ? `La contraseña debe tener al menos ${USER_PASSWORD_MIN_LENGTH} caracteres.`
+    ? t("admin.users.validation.passwordMin", { min: USER_PASSWORD_MIN_LENGTH })
     : null;
 }
 
-export function validateUserForm(values: UserFormValues): UserFormErrors {
+export function validateUserForm(
+  values: UserFormValues,
+  t: Translate = es,
+): UserFormErrors {
   const errors: UserFormErrors = {};
   if (values.name.trim().length === 0) {
-    errors.name = "El nombre es obligatorio.";
+    errors.name = t("admin.users.validation.name");
   }
 
   const email = values.email.trim();
   if (email.length === 0) {
-    errors.email = "El correo es obligatorio.";
+    errors.email = t("admin.users.validation.emailRequired");
   } else if (!EMAIL_PATTERN.test(email)) {
-    errors.email = "Escribe un correo válido.";
+    errors.email = t("admin.users.validation.emailInvalid");
   }
 
-  const passwordError = validatePassword(values.password);
+  const passwordError = validatePassword(values.password, t);
   if (passwordError) errors.password = passwordError;
   return errors;
 }
 
 export function validateMembershipForm(
   values: Pick<MembershipDraft, "scopeType" | "scopeId" | "role"> & { userId?: string },
+  t: Translate = es,
 ): MembershipFormErrors {
   const errors: MembershipFormErrors = {};
   if (values.userId !== undefined && values.userId.trim().length === 0) {
-    errors.userId = "Selecciona un usuario.";
+    errors.userId = t("admin.users.validation.user");
   }
   if (!SCOPE_TYPE_OPTIONS.some((option) => option.value === values.scopeType)) {
-    errors.scopeType = "Selecciona un tipo de ámbito.";
+    errors.scopeType = t("admin.users.validation.scopeType");
   }
   if (values.scopeId.trim().length === 0) {
-    errors.scopeId = "Selecciona el ámbito de la membresía.";
+    errors.scopeId = t("admin.users.validation.scope");
   }
   if (!ROLE_OPTIONS.some((option) => option.value === values.role)) {
-    errors.role = "Selecciona un rol.";
+    errors.role = t("admin.users.validation.role");
   }
   return errors;
 }
@@ -249,37 +262,38 @@ export function membershipPayload(values: MembershipFormValues): MembershipPaylo
   };
 }
 
-/** Spanish copy for user administration failures. The API speaks English. */
+/** Copy for user administration failures. The API speaks English. */
 export function adminUsersErrorMessage(
   status: number,
   action: UserAdminAction = "read",
+  t: Translate = es,
 ): string {
   switch (status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha.";
+      return t("admin.users.error.connect");
     case 400:
-      return "La API rechazó los datos. Revisa el formulario.";
+      return t("admin.users.error.badRequest");
     case 401:
-      return "La sesión no es válida o ha caducado. Vuelve a iniciar sesión en la consola.";
+      return t("admin.users.error.unauthorized");
     case 403:
-      return "No tienes permiso para administrar usuarios.";
+      return t("admin.users.error.forbidden");
     case 404:
-      return "El usuario o la referencia ya no existe. Actualiza las listas.";
+      return t("admin.users.error.notFound");
     case 409:
       switch (action) {
         case "create-user":
-          return "Ya existe un usuario con ese correo.";
+          return t("admin.users.error.createUser");
         case "update-user":
-          return "No se pudo cambiar el estado. Un administrador no puede deshabilitar su propia cuenta.";
+          return t("admin.users.error.updateUser");
         case "create-membership":
-          return "Ese rol ya existe en el ámbito seleccionado.";
+          return t("admin.users.error.createMembership");
         case "delete-membership":
-          return "No puedes quitar la última membresía de administración de la organización.";
+          return t("admin.users.error.deleteMembership");
         default:
-          return "La operación entra en conflicto con el estado actual.";
+          return t("admin.users.error.conflict");
       }
     default:
-      return adminErrorMessage(status);
+      return adminErrorMessage(status, t);
   }
 }
 

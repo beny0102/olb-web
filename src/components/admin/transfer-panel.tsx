@@ -20,6 +20,8 @@ import {
   type LeagueImportConflict,
   type LeagueImportResult,
 } from "@/lib/admin-transfer";
+import { useI18n } from "@/components/i18n-provider";
+import { APP_TIME_ZONE, LOCALE_TAG, type Locale } from "@/lib/i18n/config";
 import type { LeagueSeason } from "@/lib/types";
 
 type Message = { kind: "ok" | "error"; text: string } | null;
@@ -36,13 +38,14 @@ const HEAD =
   "border-b border-line-strong px-3 py-2 text-left font-label-caps text-label-caps uppercase text-ink-muted";
 const TABLE_WRAP = "mt-4 overflow-x-auto";
 
-function formatTimestamp(value: string): string {
+function formatTimestamp(value: string, locale: Locale): string {
   if (value.length === 0) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(LOCALE_TAG[locale], {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: APP_TIME_ZONE,
   }).format(date);
 }
 
@@ -67,11 +70,12 @@ function MessageLine({ message }: { message: Message }) {
 }
 
 function ConflictList({ conflicts }: { conflicts: LeagueImportConflict[] }) {
+  const { t } = useI18n();
   if (conflicts.length === 0) return null;
   return (
     <div className="mt-4">
       <h4 className="font-label-caps text-label-caps uppercase text-accent">
-        Conflictos ({conflicts.length})
+        {t("admin.transfer.conflicts.title", { count: conflicts.length })}
       </h4>
       <ul className="mt-2 divide-y divide-line border border-line-strong">
         {conflicts.map((conflict, index) => (
@@ -96,6 +100,7 @@ function DiffTable({
   result: LeagueImportResult;
   title: string;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mt-4">
       <h4 className="font-display text-headline-sm uppercase text-ink">{title}</h4>
@@ -103,14 +108,14 @@ function DiffTable({
         <table className="w-full min-w-[520px] border-collapse">
           <thead>
             <tr>
-              <th className={HEAD}>Entidad</th>
-              <th className={HEAD}>Creados</th>
-              <th className={HEAD}>Actualizados</th>
-              <th className={HEAD}>Sin cambios</th>
+              <th className={HEAD}>{t("admin.transfer.diff.entity")}</th>
+              <th className={HEAD}>{t("admin.transfer.diff.created")}</th>
+              <th className={HEAD}>{t("admin.transfer.diff.updated")}</th>
+              <th className={HEAD}>{t("admin.transfer.diff.unchanged")}</th>
             </tr>
           </thead>
           <tbody>
-            {importDiffRows(result).map((row) => (
+            {importDiffRows(result, t).map((row) => (
               <tr key={row.key}>
                 <td className={CELL}>{row.label}</td>
                 <td className={CELL}>{row.created}</td>
@@ -145,6 +150,7 @@ export function TransferPanel({
   selectedSeasonId: string | null;
   onImported: () => Promise<void> | void;
 }) {
+  const { locale, t } = useI18n();
   const [exportSeasonId, setExportSeasonId] = useState(selectedSeasonId ?? "");
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<Message>(null);
@@ -186,14 +192,17 @@ export function TransferPanel({
         bytes: result.bytes,
         summary: leagueBundleMetadata(result.bundle).summary,
       });
-      setExportMessage({ kind: "ok", text: `Liga exportada: ${result.fileName}.` });
+      setExportMessage({
+        kind: "ok",
+        text: t("admin.transfer.export.success", { fileName: result.fileName }),
+      });
     } catch (error) {
       setExportMessage({
         kind: "error",
         text:
           error instanceof AdminApiError
-            ? exportLeagueErrorMessage(error.status)
-            : "No se pudo exportar la liga. Inténtalo de nuevo.",
+            ? exportLeagueErrorMessage(error.status, t)
+            : t("admin.transfer.export.failed"),
       });
     } finally {
       setExporting(false);
@@ -214,12 +223,12 @@ export function TransferPanel({
 
     try {
       const text = await file.text();
-      const parsed = parseLeagueBundleText(text);
+      const parsed = parseLeagueBundleText(text, t);
       setBundle(parsed.bundle);
       setParseError(parsed.error);
     } catch {
       setBundle(null);
-      setParseError("No se pudo leer el archivo seleccionado.");
+      setParseError(t("admin.transfer.import.unreadable"));
     }
   }
 
@@ -238,11 +247,12 @@ export function TransferPanel({
           ? importLeagueErrorMessage(
               { status, code, detail },
               {
-                organizationSlug: organizationSlug || "esta organización",
+                organizationSlug: organizationSlug || t("admin.transfer.import.orgFallback"),
                 bundleSlug: metadata?.organizationSlug ?? null,
               },
+              t,
             )
-          : "No se pudo importar la liga. Inténtalo de nuevo.",
+          : t("admin.transfer.import.failed"),
     });
   }
 
@@ -259,9 +269,16 @@ export function TransferPanel({
         result.conflicts.length > 0
           ? {
               kind: "error",
-              text: `Previsualización con ${result.conflicts.length} conflicto(s). Corrige el paquete antes de aplicar.`,
+              text:
+                result.conflicts.length === 1
+                  ? t("admin.transfer.import.previewConflicts.one", {
+                      count: result.conflicts.length,
+                    })
+                  : t("admin.transfer.import.previewConflicts.other", {
+                      count: result.conflicts.length,
+                    }),
             }
-          : { kind: "ok", text: "Previsualización lista: sin conflictos." },
+          : { kind: "ok", text: t("admin.transfer.import.previewReady") },
       );
     } catch (error) {
       setPreview(null);
@@ -282,7 +299,7 @@ export function TransferPanel({
       setApplied(result);
       setPreview(result);
       setServerConflicts([]);
-      setImportMessage({ kind: "ok", text: "Liga importada correctamente." });
+      setImportMessage({ kind: "ok", text: t("admin.transfer.import.applied") });
       await onImported();
     } catch (error) {
       handleImportError(error);
@@ -314,23 +331,23 @@ export function TransferPanel({
       <div className="h-1 bg-band" />
       <div className="p-5 md:p-6">
         <span className="font-label-caps text-label-caps uppercase text-accent">
-          Transferencia de liga
+          {t("admin.transfer.kicker")}
         </span>
         <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-          Exportar e importar
+          {t("admin.transfer.title")}
         </h2>
         <p className="mt-2 max-w-3xl font-body text-body-sm text-ink-muted">
-          Descarga la liga como JSON o carga un paquete exportado para previsualizar los cambios
-          antes de aplicarlos. La importación exige que la organización del paquete coincida con
-          esta consola.
+          {t("admin.transfer.description")}
         </p>
 
         <div className="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div className="border border-line p-4">
-            <h3 className="font-display text-headline-sm uppercase text-ink">Exportar</h3>
+            <h3 className="font-display text-headline-sm uppercase text-ink">
+              {t("admin.transfer.export.title")}
+            </h3>
             <div className="mt-3">
               <label className={LABEL} htmlFor="export-season">
-                Temporada a exportar
+                {t("admin.transfer.export.season")}
               </label>
               <select
                 id="export-season"
@@ -338,7 +355,7 @@ export function TransferPanel({
                 onChange={(event) => setExportSeasonId(event.target.value)}
                 className={`${INPUT} mt-1`}
               >
-                <option value="">Todas las temporadas</option>
+                <option value="">{t("admin.transfer.export.allSeasons")}</option>
                 {seasons.map((season) => (
                   <option key={season.id} value={season.id}>
                     {season.year} · {season.name}
@@ -352,17 +369,21 @@ export function TransferPanel({
               disabled={exporting}
               className={`${BUTTON} mt-3`}
             >
-              {exporting ? "Exportando…" : "Exportar liga"}
+              {exporting
+                ? t("admin.transfer.export.pending")
+                : t("admin.transfer.export.submit")}
             </button>
             <MessageLine message={exportMessage} />
             {exportInfo ? (
               <div className="mt-4 border-t border-line pt-3">
                 <p className="font-body text-body-sm text-ink">
                   <span className="font-semibold">{exportInfo.fileName}</span>{" "}
-                  <span className="text-ink-muted">({formatFileSize(exportInfo.bytes)})</span>
+                  <span className="text-ink-muted">
+                    ({formatFileSize(exportInfo.bytes, locale)})
+                  </span>
                 </p>
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {bundleSummaryRows(exportInfo.summary).map((row) => (
+                  {bundleSummaryRows(exportInfo.summary, t).map((row) => (
                     <div key={row.key}>
                       <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
                         {row.label}
@@ -378,14 +399,16 @@ export function TransferPanel({
           </div>
 
           <div className="border border-line p-4">
-            <h3 className="font-display text-headline-sm uppercase text-ink">Importar</h3>
+            <h3 className="font-display text-headline-sm uppercase text-ink">
+              {t("admin.transfer.import.title")}
+            </h3>
             <p className="mt-2 font-body text-body-sm text-ink-muted">
-              Organización de esta consola:{" "}
+              {t("admin.transfer.import.organization")}{" "}
               <span className="font-semibold text-ink">{organizationSlug || "—"}</span>
             </p>
             <div className="mt-3">
               <label className={LABEL} htmlFor="import-file">
-                Paquete JSON
+                {t("admin.transfer.import.file")}
               </label>
               <input
                 id="import-file"
@@ -409,24 +432,24 @@ export function TransferPanel({
               <div className="mt-4 border-t border-line pt-3">
                 <dl className="grid grid-cols-2 gap-2">
                   <div>
-                    <dt className={LABEL}>Formato</dt>
+                    <dt className={LABEL}>{t("admin.transfer.import.format")}</dt>
                     <dd className="font-body text-body-sm text-ink">{metadata.format}</dd>
                   </div>
                   <div>
-                    <dt className={LABEL}>Organización</dt>
+                    <dt className={LABEL}>{t("admin.transfer.import.organizationLabel")}</dt>
                     <dd className="font-body text-body-sm text-ink">
                       {metadata.organizationName || "—"} · {metadata.organizationSlug}
                     </dd>
                   </div>
                   <div>
-                    <dt className={LABEL}>Exportado</dt>
+                    <dt className={LABEL}>{t("admin.transfer.import.exported")}</dt>
                     <dd className="font-body text-body-sm text-ink">
-                      {formatTimestamp(metadata.exportedAt)}
+                      {formatTimestamp(metadata.exportedAt, locale)}
                     </dd>
                   </div>
                 </dl>
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {bundleSummaryRows(metadata.summary).map((row) => (
+                  {bundleSummaryRows(metadata.summary, t).map((row) => (
                     <div key={row.key}>
                       <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
                         {row.label}
@@ -439,8 +462,10 @@ export function TransferPanel({
                 </dl>
                 {mismatch ? (
                   <p className="mt-3 border-l-4 border-accent bg-accent-soft px-3 py-2 font-body text-body-sm text-ink">
-                    El paquete pertenece a «{metadata.organizationSlug}» y esta consola opera
-                    «{organizationSlug}». La API rechazará la importación.
+                    {t("admin.transfer.import.mismatch", {
+                      bundle: metadata.organizationSlug,
+                      organization: organizationSlug,
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -453,7 +478,9 @@ export function TransferPanel({
                 disabled={bundle === null || pending !== null}
                 className={SECONDARY}
               >
-                {pending === "preview" ? "Previsualizando…" : "Previsualizar"}
+                {pending === "preview"
+                  ? t("admin.transfer.import.previewing")
+                  : t("admin.transfer.import.preview")}
               </button>
               <button
                 type="button"
@@ -461,15 +488,24 @@ export function TransferPanel({
                 disabled={!canApply}
                 className={BUTTON}
               >
-                {pending === "apply" ? "Aplicando…" : "Aplicar"}
+                {pending === "apply"
+                  ? t("admin.transfer.import.applying")
+                  : t("admin.transfer.import.apply")}
               </button>
             </div>
             <MessageLine message={importMessage} />
 
             <ConflictList conflicts={conflicts} />
 
-            {preview ? <DiffTable result={preview} title="Diferencias previsualizadas" /> : null}
-            {applied ? <DiffTable result={applied} title="Resultado aplicado" /> : null}
+            {preview ? (
+              <DiffTable
+                result={preview}
+                title={t("admin.transfer.diff.previewTitle")}
+              />
+            ) : null}
+            {applied ? (
+              <DiffTable result={applied} title={t("admin.transfer.diff.appliedTitle")} />
+            ) : null}
           </div>
         </div>
       </div>

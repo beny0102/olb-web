@@ -1,4 +1,7 @@
+"use client";
+
 import type { PitchPayload } from "@olb/contract/types";
+import { useI18n } from "@/components/i18n-provider";
 
 type SimpleCall = Extract<PitchPayload["call"], "B" | "S" | "F" | "T" | "H" | "I">;
 
@@ -13,6 +16,8 @@ const buttonClass =
 
 /** The five large tap targets a scorekeeper uses for every pitch. */
 export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps) {
+  const { t } = useI18n();
+
   return (
     <div className="grid grid-cols-2 gap-space-sm">
       <button
@@ -21,7 +26,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("B")}
         disabled={disabled}
       >
-        Bola
+        {t("scorer.pitch.ball")}
       </button>
       <button
         type="button"
@@ -29,7 +34,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("S")}
         disabled={disabled}
       >
-        Strike
+        {t("scorer.pitch.strike")}
       </button>
       <button
         type="button"
@@ -37,7 +42,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("F")}
         disabled={disabled}
       >
-        Foul
+        {t("scorer.pitch.foul")}
       </button>
       <button
         type="button"
@@ -45,7 +50,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("T")}
         disabled={disabled}
       >
-        Foul tip
+        {t("scorer.pitch.foulTip")}
       </button>
       <button
         type="button"
@@ -53,7 +58,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("H")}
         disabled={disabled}
       >
-        HBP
+        {t("scorer.pitch.hbp")}
       </button>
       <button
         type="button"
@@ -61,7 +66,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={() => onPitch("I")}
         disabled={disabled}
       >
-        Intencional
+        {t("scorer.pitch.intentional")}
       </button>
       <button
         type="button"
@@ -69,7 +74,7 @@ export function PitchPad({ onPitch, onInPlay, disabled = false }: PitchPadProps)
         onClick={onInPlay}
         disabled={disabled}
       >
-        En juego
+        {t("scorer.pitch.inPlay")}
       </button>
     </div>
   );

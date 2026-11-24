@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import {
   ONBOARDING_DISMISSED_KEY,
   onboardingChecklist,
@@ -11,25 +12,30 @@ import {
 } from "@/lib/admin-transfer";
 
 function ChecklistLink({ item }: { item: OnboardingItem }) {
+  const { t } = useI18n();
   const className =
     "font-label-caps text-label-caps uppercase text-accent underline decoration-1 underline-offset-4 transition-colors hover:text-ink";
+  const text = item.done
+    ? t("admin.onboarding.review")
+    : t("admin.onboarding.goToStep");
   if (item.href.startsWith("#")) {
     return (
       <a href={item.href} className={className}>
-        {item.done ? "Revisar" : "Ir al paso"}
+        {text}
       </a>
     );
   }
   return (
     <Link href={item.href} className={className}>
-      {item.done ? "Revisar" : "Ir al paso"}
+      {text}
     </Link>
   );
 }
 
 export function OnboardingChecklist({ data }: { data: OnboardingData }) {
+  const { t } = useI18n();
   const [dismissed, setDismissed] = useState(false);
-  const items = onboardingChecklist(data);
+  const items = onboardingChecklist(data, t);
   const ready = onboardingReady(items);
   const pending = items.filter((item) => !item.done);
 
@@ -59,22 +65,24 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
         className="mb-6 flex flex-wrap items-center gap-3 border border-line-strong border-l-4 border-l-gold bg-raised px-4 py-3"
       >
         <span className="font-label-caps text-label-caps uppercase text-accent">
-          Puesta en marcha
+          {t("admin.onboarding.kicker")}
         </span>
         <p className="font-display text-headline-sm uppercase text-ink">
-          Liga lista para operar
+          {t("admin.onboarding.ready.title")}
         </p>
         <span className="font-body text-body-sm text-ink-muted">
           {pending.length > 0
-            ? `Recomendado: ${pending.map((item) => item.label.toLowerCase()).join(", ")}.`
-            : "Todos los pasos están completos."}
+            ? t("admin.onboarding.ready.recommended", {
+                items: pending.map((item) => item.label.toLowerCase()).join(", "),
+              })
+            : t("admin.onboarding.ready.complete")}
         </span>
         <button
           type="button"
           onClick={handleDismiss}
           className="ml-auto min-h-9 border border-line-strong px-3 font-label-caps text-label-caps uppercase text-ink transition-colors hover:border-accent hover:text-accent"
         >
-          Ocultar
+          {t("admin.onboarding.hide")}
         </button>
       </section>
     );
@@ -90,13 +98,13 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className="font-label-caps text-label-caps uppercase text-accent">
-              Puesta en marcha
+              {t("admin.onboarding.kicker")}
             </span>
             <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-              Prepara la liga
+              {t("admin.onboarding.title")}
             </h2>
             <p className="mt-1 font-body text-body-sm text-ink-muted">
-              Pasos mínimos para poder programar y anotar juegos.
+              {t("admin.onboarding.description")}
             </p>
           </div>
           <button
@@ -104,7 +112,7 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
             onClick={handleDismiss}
             className="min-h-9 border border-line-strong px-3 font-label-caps text-label-caps uppercase text-ink-muted transition-colors hover:border-accent hover:text-accent"
           >
-            Ocultar
+            {t("admin.onboarding.hide")}
           </button>
         </div>
         <ol className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
@@ -128,7 +136,7 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
                   {item.label}
                   {!item.required ? (
                     <span className="ml-2 font-label-caps text-label-caps uppercase text-gold">
-                      Recomendado
+                      {t("admin.onboarding.recommended")}
                     </span>
                   ) : null}
                 </p>
@@ -139,7 +147,9 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
                       item.done ? "text-ink-muted" : "text-accent"
                     }`}
                   >
-                    {item.done ? "Hecho" : "Pendiente"}
+                    {item.done
+                      ? t("admin.onboarding.done")
+                      : t("admin.onboarding.pending")}
                   </span>
                   <ChecklistLink item={item} />
                 </div>

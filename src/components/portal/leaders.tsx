@@ -2,25 +2,22 @@ import Link from "next/link";
 import { formatPct } from "@/lib/format";
 import { teamSlug } from "@/lib/league";
 import type { LeagueSeasonStats } from "@/lib/types";
+import { getI18n } from "@/lib/i18n/server";
 import { SectionHeader } from "./primitives";
 
 const MOBILE_HINT =
   "mb-2 font-label-caps text-label-caps uppercase text-ink-muted md:hidden";
 
-function EmptyLeaders({ table }: { table: "bateo" | "pitcheo" }) {
-  const copy =
-    table === "bateo"
-      ? "Todavía no hay líderes de bateo. La tabla solo suma juegos con acta completa; los resúmenes no cuentan para estadísticas de jugadores."
-      : "Todavía no hay líderes de pitcheo. La tabla solo suma juegos con acta completa; los resúmenes no cuentan para estadísticas de jugadores.";
-
+function EmptyLeaders({ empty }: { empty: string }) {
   return (
     <p className="border border-line-strong bg-raised px-4 py-6 font-body text-body-sm text-ink-muted">
-      {copy}
+      {empty}
     </p>
   );
 }
 
-export function PortalLeaders({ stats }: { stats: LeagueSeasonStats }) {
+export async function PortalLeaders({ stats }: { stats: LeagueSeasonStats }) {
+  const { t } = await getI18n();
   const { batting, pitching } = stats;
 
   return (
@@ -28,34 +25,35 @@ export function PortalLeaders({ stats }: { stats: LeagueSeasonStats }) {
       <section id="bateo" aria-labelledby="bateo-title" className="scroll-mt-24">
         <SectionHeader
           id="bateo-title"
-          kicker="Estadísticas oficiales"
-          title="Líderes de bateo"
+          kicker={t("portal.leaders.kicker")}
+          title={t("portal.leaders.battingTitle")}
           action={
             <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              {batting.length} {batting.length === 1 ? "bateador" : "bateadores"}
+              {batting.length === 1
+                ? t("portal.leaders.battersOne", { count: batting.length })
+                : t("portal.leaders.battersOther", { count: batting.length })}
             </span>
           }
         />
         <p className="mb-3 max-w-3xl font-body text-body-sm text-ink-muted">
-          PA: apariciones al plato; AB: turnos oficiales; H: hits; HR: jonrones; RBI:
-          carreras impulsadas; BB: bases por bolas; SO: ponches; AVG: promedio de bateo.
+          {t("portal.leaders.battingNote")}
         </p>
 
         {batting.length === 0 ? (
-          <EmptyLeaders table="bateo" />
+          <EmptyLeaders empty={t("portal.leaders.battingEmpty")} />
         ) : (
           <>
-            <p className={MOBILE_HINT}>Desliza para ver la tabla completa →</p>
+            <p className={MOBILE_HINT}>{t("portal.common.mobileTableHint")}</p>
             <div className="overflow-x-auto border border-line-strong bg-raised">
               <table className="w-full min-w-[58rem] border-collapse text-left">
-                <caption className="sr-only">Líderes de bateo de la temporada</caption>
+                <caption className="sr-only">{t("portal.leaders.battingCaption")}</caption>
                 <thead>
                   <tr className="border-b-2 border-band bg-table-head font-label-caps text-label-caps uppercase text-ink-muted">
                     <th scope="col" className="px-3 py-2">
-                      Jugador
+                      {t("portal.leaders.colPlayer")}
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      Equipo
+                      {t("portal.leaders.colTeam")}
                     </th>
                     {["PA", "AB", "H", "HR", "RBI", "BB", "SO", "AVG"].map((label) => (
                       <th key={label} scope="col" className="px-3 py-2 text-right">
@@ -127,36 +125,42 @@ export function PortalLeaders({ stats }: { stats: LeagueSeasonStats }) {
       <section id="pitcheo" aria-labelledby="pitcheo-title" className="scroll-mt-24">
         <SectionHeader
           id="pitcheo-title"
-          kicker="Estadísticas oficiales"
-          title="Líderes de pitcheo"
+          kicker={t("portal.leaders.kicker")}
+          title={t("portal.leaders.pitchingTitle")}
           action={
             <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              {pitching.length} {pitching.length === 1 ? "lanzador" : "lanzadores"}
+              {pitching.length === 1
+                ? t("portal.leaders.pitchersOne", { count: pitching.length })
+                : t("portal.leaders.pitchersOther", { count: pitching.length })}
             </span>
           }
         />
         <p className="mb-3 max-w-3xl font-body text-body-sm text-ink-muted">
-          Lanz.: lanzamientos registrados; SO: ponches; BB: bases por bolas; Apariciones:
-          juegos en los que lanzó.
+          {t("portal.leaders.pitchingNote")}
         </p>
 
         {pitching.length === 0 ? (
-          <EmptyLeaders table="pitcheo" />
+          <EmptyLeaders empty={t("portal.leaders.pitchingEmpty")} />
         ) : (
           <>
-            <p className={MOBILE_HINT}>Desliza para ver la tabla completa →</p>
+            <p className={MOBILE_HINT}>{t("portal.common.mobileTableHint")}</p>
             <div className="overflow-x-auto border border-line-strong bg-raised">
               <table className="w-full min-w-[42rem] border-collapse text-left">
-                <caption className="sr-only">Líderes de pitcheo de la temporada</caption>
+                <caption className="sr-only">{t("portal.leaders.pitchingCaption")}</caption>
                 <thead>
                   <tr className="border-b-2 border-band bg-table-head font-label-caps text-label-caps uppercase text-ink-muted">
                     <th scope="col" className="px-3 py-2">
-                      Jugador
+                      {t("portal.leaders.colPlayer")}
                     </th>
                     <th scope="col" className="px-3 py-2">
-                      Equipo
+                      {t("portal.leaders.colTeam")}
                     </th>
-                    {["Lanz.", "SO", "BB", "Apariciones"].map((label) => (
+                    {[
+                      t("portal.leaders.colPitches"),
+                      "SO",
+                      "BB",
+                      t("portal.leaders.colAppearances"),
+                    ].map((label) => (
                       <th key={label} scope="col" className="px-3 py-2 text-right">
                         {label}
                       </th>

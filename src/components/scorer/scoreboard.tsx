@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/components/i18n-provider";
 import { Bases } from "./bases";
 import type { GameState } from "@/lib/scorer/fold";
 
@@ -6,9 +9,10 @@ interface TeamRowProps {
   score: number;
   batting: boolean;
   side: string;
+  battingLabel: string;
 }
 
-function TeamRow({ name, score, batting, side }: TeamRowProps) {
+function TeamRow({ name, score, batting, side, battingLabel }: TeamRowProps) {
   return (
     <div
       className="flex items-baseline justify-between gap-space-md"
@@ -21,7 +25,7 @@ function TeamRow({ name, score, batting, side }: TeamRowProps) {
         <span className="truncate font-display text-title-md text-band-ink">{name}</span>
         {batting ? (
           <span className="shrink-0 border border-gold px-space-xs font-label-caps text-label-caps uppercase text-gold">
-            Al bate
+            {battingLabel}
           </span>
         ) : null}
       </div>
@@ -65,37 +69,45 @@ export function Scoreboard({
   pitcherPitches,
   pitchLimit = null,
 }: ScoreboardProps) {
-  const half = state.half === "top" ? "Alta" : "Baja";
+  const { t } = useI18n();
+  const half = t(`scorer.half.${state.half}`);
+  const battingLabel = t("scorer.scoreboard.batting");
 
   return (
-    <section className="bg-band text-band-ink" aria-label="Marcador">
+    <section className="bg-band text-band-ink" aria-label={t("scorer.scoreboard.aria")}>
       <div className="space-y-space-xs border-b border-band-muted/40 px-space-md py-space-sm">
         <TeamRow
           name={awayTeam}
           score={state.score.away}
           batting={state.battingTeam === "away"}
-          side="Visitante"
+          side={t("scorer.side.away")}
+          battingLabel={battingLabel}
         />
         <TeamRow
           name={homeTeam}
           score={state.score.home}
           batting={state.battingTeam === "home"}
-          side="Local"
+          side={t("scorer.side.home")}
+          battingLabel={battingLabel}
         />
       </div>
 
       <div className="grid grid-cols-3 divide-x divide-band-muted/40 border-b border-band-muted/40">
         <div className="px-space-md py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Entrada</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.inning")}
+          </p>
           <p className="mt-space-xs font-tabular-stats text-tabular-stats text-band-ink">
             {state.inning} · {half}
           </p>
         </div>
         <div className="px-space-md py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Outs</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.outs")}
+          </p>
           <span
             className="mt-space-xs flex gap-space-xs"
-            aria-label={`${state.outs} outs`}
+            aria-label={t("scorer.scoreboard.outsAria", { count: state.outs })}
           >
             {Array.from({ length: 3 }, (_, index) => (
               <span
@@ -110,10 +122,15 @@ export function Scoreboard({
           </span>
         </div>
         <div className="px-space-md py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Cuenta</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.count")}
+          </p>
           <div
             className="mt-space-xs flex flex-wrap items-center gap-space-sm"
-            aria-label={`Cuenta ${state.count.balls} bolas, ${state.count.strikes} strikes`}
+            aria-label={t("scorer.scoreboard.countAria", {
+              balls: state.count.balls,
+              strikes: state.count.strikes,
+            })}
           >
             <span className="flex items-center gap-space-xs">
               <CountMarks filled={state.count.balls} total={3} />
@@ -134,7 +151,7 @@ export function Scoreboard({
             {batter !== null ? (
               <div>
                 <p className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Al bate
+                  {t("scorer.scoreboard.batter")}
                 </p>
                 <p className="font-body text-title-md text-band-ink">{batter}</p>
               </div>
@@ -142,12 +159,15 @@ export function Scoreboard({
             {pitcher !== null ? (
               <div>
                 <p className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Pitcher
+                  {t("scorer.scoreboard.pitcher")}
                 </p>
                 <p className="font-body text-title-md text-band-ink">{pitcher}</p>
                 {pitchLimit !== null ? (
                   <p className="font-tabular-stats text-label-caps text-band-muted">
-                    Pitcher: {pitcherPitches ?? 0} / {pitchLimit}
+                    {t("scorer.scoreboard.pitchCount", {
+                      pitches: pitcherPitches ?? 0,
+                      limit: pitchLimit,
+                    })}
                   </p>
                 ) : null}
               </div>

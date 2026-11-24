@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/components/i18n-provider";
 import type { OutcomeCode } from "@/lib/scorer/scoring";
 
 interface OutcomePadProps {
@@ -9,24 +12,26 @@ interface OutcomePadProps {
 const buttonClass =
   "min-h-16 rounded-none border border-line-strong bg-raised px-space-sm font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent active:bg-surface-low disabled:opacity-60";
 
-const options: Array<{ code: OutcomeCode; label: string }> = [
-  { code: "out", label: "Out" },
-  { code: "1B", label: "1B" },
-  { code: "2B", label: "2B" },
-  { code: "3B", label: "3B" },
-  { code: "HR", label: "HR" },
-  { code: "E", label: "Error" },
-  { code: "FC", label: "FC" },
-  { code: "DP", label: "Doble play" },
-  { code: "SAC", label: "Sacrificio" },
+const options: Array<{ code: OutcomeCode; key: string }> = [
+  { code: "out", key: "scorer.outcome.out" },
+  { code: "1B", key: "scorer.outcome.single" },
+  { code: "2B", key: "scorer.outcome.double" },
+  { code: "3B", key: "scorer.outcome.triple" },
+  { code: "HR", key: "scorer.outcome.homeRun" },
+  { code: "E", key: "scorer.outcome.error" },
+  { code: "FC", key: "scorer.outcome.fieldersChoice" },
+  { code: "DP", key: "scorer.outcome.doublePlay" },
+  { code: "SAC", key: "scorer.outcome.sacrifice" },
 ];
 
 /** The outcome of a ball in play. The X pitch is not logged until one is chosen. */
 export function OutcomePad({ onSelect, onCancel, disabled = false }: OutcomePadProps) {
+  const { t } = useI18n();
+
   return (
     <section className="border border-line-strong bg-surface-low p-space-sm">
       <p className="mb-space-sm font-label-caps text-label-caps uppercase text-ink-muted">
-        Resultado de la jugada
+        {t("scorer.outcome.title")}
       </p>
       <div className="grid grid-cols-2 gap-space-sm">
         {options.map((option) => (
@@ -37,7 +42,7 @@ export function OutcomePad({ onSelect, onCancel, disabled = false }: OutcomePadP
             onClick={() => onSelect(option.code)}
             disabled={disabled}
           >
-            {option.label}
+            {t(option.key)}
           </button>
         ))}
         <button
@@ -46,7 +51,7 @@ export function OutcomePad({ onSelect, onCancel, disabled = false }: OutcomePadP
           onClick={onCancel}
           disabled={disabled}
         >
-          Cancelar
+          {t("common.cancel")}
         </button>
       </div>
     </section>

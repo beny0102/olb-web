@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 
 const SCORER_DB = "olb-scorer";
 const GAMES_STORE = "games";
@@ -76,6 +77,7 @@ async function readIndexedDbCount(): Promise<number | null> {
  * TODO F8.2: replace with the shared auth session + IndexedDB repository.
  */
 export function ScoreLocalStoreStatus() {
+  const { t } = useI18n();
   const [state, setState] = useState<LocalState>(INITIAL);
 
   useEffect(() => {
@@ -105,14 +107,21 @@ export function ScoreLocalStoreStatus() {
     <div className="space-y-2">
       <p data-local-games={state.ready ? (state.count ?? "none") : "pending"} className="font-body text-body-md text-ink">
         {!state.ready
-          ? "Revisando partidos locales…"
+          ? t("scorer.localStore.scanning")
           : state.count === null
-            ? "Sin partidos locales en este dispositivo."
-            : `${state.count} ${state.count === 1 ? "partido local" : "partidos locales"} (${state.source}).`}
+            ? t("scorer.localStore.empty")
+            : t(
+                state.count === 1
+                  ? "scorer.localStore.count.one"
+                  : "scorer.localStore.count.other",
+                { count: state.count, source: state.source ?? "" },
+              )}
       </p>
       <p data-indexeddb={state.indexedDb ? "available" : "unavailable"} className="font-body text-body-sm text-ink-muted">
         IndexedDB <span className="font-mono text-ink">olb-scorer</span>:{" "}
-        {state.indexedDb ? "disponible" : "no disponible"}.
+        {state.indexedDb
+          ? t("scorer.localStore.available")
+          : t("scorer.localStore.unavailable")}.
       </p>
     </div>
   );

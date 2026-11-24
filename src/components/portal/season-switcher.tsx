@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { LeagueSeason } from "@/lib/types";
+import { getI18n } from "@/lib/i18n/server";
 
-export function SeasonSwitcher({
+export async function SeasonSwitcher({
   seasons,
   activeId,
   basePath = "/",
@@ -12,13 +13,14 @@ export function SeasonSwitcher({
   basePath?: string;
 }) {
   if (seasons.length === 0) return null;
+  const { t } = await getI18n();
   const target = basePath === "/" ? "/" : basePath.replace(/\/$/, "");
 
   return (
-    <section aria-label="Temporadas" className="border-b border-line bg-surface-low">
+    <section aria-label={t("portal.season.aria")} className="border-b border-line bg-surface-low">
       <div className="mx-auto flex w-full max-w-[1440px] items-center gap-3 overflow-x-auto px-4 py-2 md:px-8">
         <span className="shrink-0 font-label-caps text-label-caps uppercase text-accent">
-          Temporada
+          {t("portal.season.label")}
         </span>
         <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line-strong" />
         <div role="list" className="flex items-center gap-1">
@@ -37,7 +39,7 @@ export function SeasonSwitcher({
                 }
               >
                 {season.name}
-                {season.status === "active" ? " · activa" : ""}
+                {season.status === "active" ? t("portal.season.activeSuffix") : ""}
               </Link>
             );
           })}

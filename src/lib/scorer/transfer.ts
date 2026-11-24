@@ -27,7 +27,7 @@ export interface ImportSummary {
   skipped: number;
 }
 
-const INVALID_BUNDLE =
+export const INVALID_BUNDLE =
   "El archivo no es un paquete de partidas locales válido.";
 
 function isRecord(value: unknown): value is Record<string, unknown> {

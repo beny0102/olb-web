@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/i18n-provider";
 import { fieldingPosition } from "@/lib/scorer/roster";
 import type { FieldingPosition, Lineup, Player, RosterPlayer } from "@/lib/scorer/types";
 
@@ -17,10 +18,6 @@ interface LineupEditorProps {
   rosterError?: string | null;
 }
 
-function playerLabel(player: Player): string {
-  return player.name.trim() || `Jugador ${player.battingSlot}`;
-}
-
 /** Nine batting slots with a fielding position and one pitcher. */
 export function LineupEditor({
   title,
@@ -32,6 +29,12 @@ export function LineupEditor({
   onLoadRoster,
   rosterError = null,
 }: LineupEditorProps) {
+  const { t } = useI18n();
+
+  function playerLabel(player: Player): string {
+    return player.name.trim() || t("scorer.player.numbered", { number: player.battingSlot });
+  }
+
   function updatePlayer(id: string, patch: Partial<Player>): void {
     onChange({
       ...lineup,
@@ -60,7 +63,7 @@ export function LineupEditor({
             onClick={onLoadRoster}
             className="inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-60"
           >
-            Cargar plantilla
+            {t("scorer.lineup.loadRoster")}
           </button>
         ) : null}
       </header>
@@ -72,10 +75,10 @@ export function LineupEditor({
         >
           <span />
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-            Bateador
+            {t("scorer.lineup.batter")}
           </span>
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-            Pos.
+            {t("scorer.lineup.positionShort")}
           </span>
         </div>
         <div className="space-y-space-sm">
@@ -93,15 +96,21 @@ export function LineupEditor({
                 maxLength={60}
                 required
                 disabled={disabled}
-                placeholder="Nombre"
-                aria-label={`${title}: nombre del bateador ${player.battingSlot}`}
+                placeholder={t("scorer.lineup.namePlaceholder")}
+                aria-label={t("scorer.lineup.batterNameAria", {
+                  title,
+                  slot: player.battingSlot,
+                })}
                 onChange={(event) => updatePlayer(player.id, { name: event.target.value })}
                 className="min-h-12 w-full rounded-none border border-line-strong bg-surface px-space-sm font-body text-body-md text-ink placeholder:text-ink-muted focus:border-accent disabled:bg-surface-low"
               />
               <select
                 value={player.position}
                 disabled={disabled}
-                aria-label={`${title}: posición del bateador ${player.battingSlot}`}
+                aria-label={t("scorer.lineup.batterPositionAria", {
+                  title,
+                  slot: player.battingSlot,
+                })}
                 onChange={(event) =>
                   updatePlayer(player.id, {
                     position: event.target.value as FieldingPosition,
@@ -121,16 +130,16 @@ export function LineupEditor({
 
         <label className="mt-space-md block border-t border-line pt-space-md">
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-            Pitcher
+            {t("scorer.lineup.pitcher")}
           </span>
           <select
             value={lineup.pitcherId}
             disabled={disabled}
-            aria-label={`${title}: pitcher`}
+            aria-label={t("scorer.lineup.pitcherAria", { title })}
             onChange={(event) => onChange({ ...lineup, pitcherId: event.target.value })}
             className="mt-space-xs min-h-12 w-full rounded-none border border-line-strong bg-surface px-space-sm font-body text-body-md text-ink focus:border-accent disabled:bg-surface-low"
           >
-            <option value="">Elegir pitcher</option>
+            <option value="">{t("scorer.lineup.choosePitcher")}</option>
             {lineup.players.map((player) => (
               <option key={player.id} value={player.id}>
                 {player.battingSlot}. {playerLabel(player)}
@@ -138,7 +147,7 @@ export function LineupEditor({
             ))}
             {benchPitchers.map((player) => (
               <option key={player.id} value={player.id}>
-                {player.name.trim() || "Pitcher"} · {player.position}
+                {player.name.trim() || t("scorer.lineup.pitcher")} · {player.position}
               </option>
             ))}
           </select>

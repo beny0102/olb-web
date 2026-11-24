@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { BoxScorePanel } from "@/components/box-score";
 import { EventFeed } from "@/components/event-feed";
 import { PitchViewer } from "@/components/pitch-viewer";
@@ -12,23 +13,25 @@ import {
   gameStreamUrl,
 } from "@/lib/client-api";
 import { formatScheduledStart } from "@/lib/format";
+import { LOCALE_TAG } from "@/lib/i18n/config";
 import {
   mergeEvents,
   parseStreamMessage,
   shouldApplyState,
 } from "@/lib/live-stream";
+import type { Translate } from "@/lib/i18n/types";
 import type { BoxScore, Event, GameRecord, GameState } from "@/lib/types";
 
 type Connection = "stream" | "polling" | "offline" | "demo";
 type ViewerPhase = Connection | "final" | "scheduled";
 
-const VIEWER_LABEL: Record<ViewerPhase, string> = {
-  stream: "Actualizando en vivo",
-  polling: "Actualizando cada 3 s",
-  offline: "API sin respuesta, reintentando",
-  demo: "Reproducción estática",
-  final: "Acta cerrada",
-  scheduled: "Juego programado",
+const VIEWER_KEY: Record<ViewerPhase, string> = {
+  stream: "portal.live.stream",
+  polling: "portal.live.polling",
+  offline: "portal.live.offline",
+  demo: "portal.live.demo",
+  final: "portal.live.final",
+  scheduled: "portal.live.scheduled",
 };
 
 const VIEWER_MARK: Record<ViewerPhase, string> = {
@@ -40,15 +43,26 @@ const VIEWER_MARK: Record<ViewerPhase, string> = {
   scheduled: "bg-ink-muted",
 };
 
-function ScheduledGame({ game }: { game: GameRecord }) {
-  const start = formatScheduledStart(game.scheduledStart);
+function ScheduledGame({
+  game,
+  t,
+  localeTag,
+}: {
+  game: GameRecord;
+  t: Translate;
+  localeTag: string;
+}) {
+  const start = formatScheduledStart(game.scheduledStart, localeTag);
   const venue = game.venue?.trim() || null;
 
   return (
-    <section className="border border-line-strong bg-raised" aria-label="Juego programado">
+    <section
+      className="border border-line-strong bg-raised"
+      aria-label={t("portal.live.scheduledLabel")}
+    >
       <header className="border-b-4 border-band bg-band px-6 py-4 text-band-ink">
         <p className="font-label-caps text-label-caps uppercase text-band-muted">
-          Juego programado
+          {t("portal.live.scheduledLabel")}
         </p>
         <h1 className="mt-1 font-display text-headline-sm uppercase text-band-ink sm:text-headline-md">
           {game.awayTeam} <span className="text-band-muted">vs</span> {game.homeTeam}
@@ -57,20 +71,28 @@ function ScheduledGame({ game }: { game: GameRecord }) {
 
       <div className="px-6 py-6 sm:px-8 sm:py-8">
         <p className="border-l-2 border-accent pl-3 font-body text-body-md font-semibold text-ink">
-          Aún no comienza
+          {t("portal.live.notStarted")}
         </p>
         <p className="mt-1 max-w-xl pl-3 font-body text-body-sm leading-relaxed text-ink-muted">
-          El marcador y la línea de anotación aparecerán cuando el acta registre el primer evento.
+          {t("portal.live.notStartedBody")}
         </p>
 
         <dl className="mt-6 grid gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-2">
           <div>
-            <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Inicio</dt>
-            <dd className="mt-1 font-body text-body-md text-ink">{start ?? "Por confirmar"}</dd>
+            <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+              {t("portal.common.start")}
+            </dt>
+            <dd className="mt-1 font-body text-body-md text-ink">
+              {start ?? t("portal.common.tbd")}
+            </dd>
           </div>
           <div>
-            <dt className="font-label-caps text-label-caps uppercase text-ink-muted">Sede</dt>
-            <dd className="mt-1 font-body text-body-md text-ink">{venue ?? "Por confirmar"}</dd>
+            <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
+              {t("portal.common.venue")}
+            </dt>
+            <dd className="mt-1 font-body text-body-md text-ink">
+              {venue ?? t("portal.common.tbd")}
+            </dd>
           </div>
         </dl>
       </div>
@@ -91,6 +113,8 @@ export function LiveGame({
   initialBoxScore?: BoxScore | null;
   demo?: boolean;
 }) {
+  const { locale, t } = useI18n();
+  const localeTag = LOCALE_TAG[locale];
   const [state, setState] = useState<GameState>(initialState);
   const [events, setEvents] = useState<Event[]>(initialEvents);
   const [boxScore, setBoxScore] = useState<BoxScore | null>(initialBoxScore);
@@ -241,15 +265,15 @@ export function LiveGame({
             className={`size-2 ${VIEWER_MARK[phase]} ${phase === "stream" ? "animate-pulse" : ""}`}
             aria-hidden="true"
           />
-          {VIEWER_LABEL[phase]}
+          {t(VIEWER_KEY[phase])}
         </span>
         <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-          seq {state.lastSeq}
+          {t("portal.live.seq", { seq: state.lastSeq })}
         </span>
       </div>
 
       {state.status === "scheduled" ? (
-        <ScheduledGame game={game} />
+        <ScheduledGame game={game} t={t} localeTag={localeTag} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="flex min-w-0 flex-col gap-6">
@@ -263,40 +287,45 @@ export function LiveGame({
           <div className="flex min-w-0 flex-col gap-6">
             <PitchViewer pitch={lastPitch} />
 
-            <section className="border border-line-strong bg-raised p-5" aria-label="Detalles técnicos">
-              <h2 className="font-display text-title-md uppercase text-ink">Detalles</h2>
+            <section
+              className="border border-line-strong bg-raised p-5"
+              aria-label={t("portal.live.detailsLabel")}
+            >
+              <h2 className="font-display text-title-md uppercase text-ink">
+                {t("portal.live.details")}
+              </h2>
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 <div>
                   <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    Contrato
+                    {t("portal.live.contract")}
                   </dt>
                   <dd className="mt-1 font-mono text-body-sm text-ink">olb.event/1</dd>
                 </div>
                 <div>
                   <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    Eventos
+                    {t("portal.live.events")}
                   </dt>
                   <dd className="mt-1 font-display text-tabular-stats text-ink">{events.length}</dd>
                 </div>
                 <div>
                   <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    Último seq
+                    {t("portal.live.lastSeq")}
                   </dt>
                   <dd className="mt-1 font-display text-tabular-stats text-ink">{state.lastSeq}</dd>
                 </div>
                 <div>
                   <dt className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    Fuente
+                    {t("portal.live.source")}
                   </dt>
                   <dd className="mt-1 font-mono text-body-sm text-ink">
-                    {demo ? "demo estática" : "olb-api"}
+                    {demo ? t("portal.live.demoSource") : "olb-api"}
                   </dd>
                 </div>
               </dl>
               <p className="mt-4 border-t border-line pt-4 font-body text-body-sm leading-relaxed text-ink-muted">
-                La trayectoria del pitcheo es sintética hasta que{" "}
-                <span className="font-mono text-ink">olb-vision</span> entregue tracks calibrados.
-                El marcador y el conteo sí salen del registro de eventos.
+                {t("portal.live.pitchNoteLead")}{" "}
+                <span className="font-mono text-ink">olb-vision</span>{" "}
+                {t("portal.live.pitchNoteTail")}
               </p>
             </section>
           </div>

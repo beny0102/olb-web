@@ -12,14 +12,17 @@ import { PortalStandings } from "@/components/portal/standings";
 import { PortalStatusBar } from "@/components/portal/status-bar";
 import { PortalTicker } from "@/components/portal/ticker";
 import { fetchPortalData, selectFeatured } from "@/lib/league";
+import { getI18n } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Portada",
-  description:
-    "Portada de la Liga Metropolitana de Open League Baseball: jornada, actas, marcadores en vivo y registro abierto.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("portal.home.metaTitle"),
+    description: t("portal.home.metaDescription"),
+  };
+}
 
 export default async function PortalPage({
   searchParams,

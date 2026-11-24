@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
-import { ApiError, createGame } from "@/lib/scorer/api";
+import { ApiError, apiErrorLabel, createGame } from "@/lib/scorer/api";
 import { DEFAULT_RULES } from "@/lib/scorer/rules";
 import { localStore } from "@/lib/scorer/store";
 
@@ -14,6 +15,7 @@ const LABEL_CLASS =
   "block font-label-caps text-label-caps uppercase text-ink-muted";
 
 export default function NewGamePage() {
+  const { t } = useI18n();
   const router = useRouter();
   const [homeTeam, setHomeTeam] = useState("");
   const [awayTeam, setAwayTeam] = useState("");
@@ -30,7 +32,7 @@ export default function NewGamePage() {
     if (scheduledStart) {
       const date = new Date(scheduledStart);
       if (Number.isNaN(date.getTime())) {
-        setError("La fecha y hora no son válidas.");
+        setError(t("scorer.newGame.invalidDate"));
         return;
       }
       start = date.toISOString();
@@ -57,9 +59,10 @@ export default function NewGamePage() {
       router.push(`/score/${game.id}`);
     } catch (caught) {
       setError(
-        caught instanceof ApiError
-          ? caught.message
-          : "No pudimos crear el juego. Inténtalo de nuevo.",
+        apiErrorLabel(caught, t) ??
+          (caught instanceof ApiError
+            ? caught.message
+            : t("scorer.newGame.error")),
       );
       setSubmitting(false);
     }
@@ -67,8 +70,8 @@ export default function NewGamePage() {
 
   return (
     <ScorerShell
-      title="Nuevo juego"
-      subtitle="Programa el partido y luego carga las alineaciones."
+      title={t("scorer.newGame.title")}
+      subtitle={t("scorer.newGame.subtitle")}
       backHref="/score"
     >
       <form
@@ -77,33 +80,33 @@ export default function NewGamePage() {
       >
         <div className="space-y-space-md px-space-md py-space-md">
           <label className={LABEL_CLASS}>
-            Equipo local
+            {t("scorer.newGame.homeTeam")}
             <input
               type="text"
               value={homeTeam}
               onChange={(event) => setHomeTeam(event.target.value)}
               required
               maxLength={120}
-              placeholder="Ej. Tiburones"
+              placeholder={t("scorer.newGame.homePlaceholder")}
               className={FIELD_CLASS}
             />
           </label>
 
           <label className={LABEL_CLASS}>
-            Equipo visitante
+            {t("scorer.newGame.awayTeam")}
             <input
               type="text"
               value={awayTeam}
               onChange={(event) => setAwayTeam(event.target.value)}
               required
               maxLength={120}
-              placeholder="Ej. Marlins"
+              placeholder={t("scorer.newGame.awayPlaceholder")}
               className={FIELD_CLASS}
             />
           </label>
 
           <label className={LABEL_CLASS}>
-            Fecha y hora (opcional)
+            {t("scorer.newGame.scheduledStart")}
             <input
               type="datetime-local"
               value={scheduledStart}
@@ -113,13 +116,13 @@ export default function NewGamePage() {
           </label>
 
           <label className={LABEL_CLASS}>
-            Sede (opcional)
+            {t("scorer.newGame.venue")}
             <input
               type="text"
               value={venue}
               onChange={(event) => setVenue(event.target.value)}
               maxLength={200}
-              placeholder="Ej. Estadio Centenario"
+              placeholder={t("scorer.newGame.venuePlaceholder")}
               className={FIELD_CLASS}
             />
           </label>
@@ -140,14 +143,14 @@ export default function NewGamePage() {
             onClick={() => router.push("/score")}
             className="inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-lg font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
           >
-            Cancelar
+            {t("common.cancel")}
           </button>
           <button
             type="submit"
             disabled={submitting}
             className="inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-60"
           >
-            {submitting ? "Creando…" : "Crear juego"}
+            {submitting ? t("scorer.newGame.submitting") : t("scorer.newGame.submit")}
           </button>
         </div>
       </form>

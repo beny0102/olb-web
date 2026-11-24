@@ -1,3 +1,5 @@
+import type { Translate } from "@/lib/i18n/types";
+import { localized } from "./messages";
 import { DEFAULT_RULES, type RulesProfile } from "./rules";
 import type { FieldingPosition, Lineup, Player } from "./types";
 
@@ -26,48 +28,79 @@ export function fielderAt(
 }
 
 /**
- * Human-readable validation in Spanish. A lineup is ready to score when this
- * returns an empty list; the pitcher either bats or the lineup carries a DH.
+ * Human-readable validation. A lineup is ready to score when this returns an
+ * empty list; the pitcher either bats or the lineup carries a DH.
  */
 export function validateLineup(
   lineup: Lineup,
   rules: RulesProfile = DEFAULT_RULES,
+  t?: Translate,
 ): string[] {
   const errors: string[] = [];
   const players = lineup.players;
 
   if (players.length !== 9) {
-    errors.push("La alineación debe tener exactamente 9 jugadores.");
+    errors.push(
+      localized(
+        t,
+        "scorer.lineup.error.count",
+        "La alineación debe tener exactamente 9 jugadores.",
+      ),
+    );
   }
 
   if (new Set(players.map((player) => player.id)).size !== players.length) {
-    errors.push("Hay jugadores repetidos en la alineación.");
+    errors.push(
+      localized(t, "scorer.lineup.error.duplicatePlayers", "Hay jugadores repetidos en la alineación."),
+    );
   }
 
   if (players.some((player) => player.name.trim() === "")) {
-    errors.push("Cada jugador necesita un nombre.");
+    errors.push(
+      localized(t, "scorer.lineup.error.missingName", "Cada jugador necesita un nombre."),
+    );
   }
 
   const slots = players.map((player) => player.battingSlot);
   if (slots.some((slot) => !Number.isInteger(slot) || slot < 1 || slot > 9)) {
-    errors.push("Los turnos al bate deben ser números enteros del 1 al 9.");
+    errors.push(
+      localized(
+        t,
+        "scorer.lineup.error.slotRange",
+        "Los turnos al bate deben ser números enteros del 1 al 9.",
+      ),
+    );
   }
   if (new Set(slots).size !== slots.length) {
-    errors.push("Hay turnos al bate repetidos.");
+    errors.push(
+      localized(t, "scorer.lineup.error.duplicateSlots", "Hay turnos al bate repetidos."),
+    );
   }
 
   const hasDesignatedHitter = players.some((player) => player.position === "DH");
   if (!rules.dh && hasDesignatedHitter) {
-    errors.push("El bateador designado no está permitido con las reglas actuales.");
+    errors.push(
+      localized(
+        t,
+        "scorer.lineup.error.dhNotAllowed",
+        "El bateador designado no está permitido con las reglas actuales.",
+      ),
+    );
   }
 
   if (lineup.pitcherId.trim() === "") {
-    errors.push("Falta el pitcher de la alineación.");
+    errors.push(
+      localized(t, "scorer.lineup.error.missingPitcher", "Falta el pitcher de la alineación."),
+    );
   } else {
     const pitcherInOrder = players.some((player) => player.id === lineup.pitcherId);
     if (!pitcherInOrder && !hasDesignatedHitter) {
       errors.push(
-        "El pitcher debe estar en el orden al bate o la alineación debe usar bateador designado (DH).",
+        localized(
+          t,
+          "scorer.lineup.error.pitcherOrDh",
+          "El pitcher debe estar en el orden al bate o la alineación debe usar bateador designado (DH).",
+        ),
       );
     }
   }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { CourtesyRunnerSheet } from "@/components/scorer/courtesy-runner-sheet";
 import { useAuth } from "@/components/scorer/auth-provider";
 import { ReadOnlyPanel } from "@/components/scorer/read-only-panel";
@@ -94,6 +95,7 @@ const secondaryButton =
   "inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-lg font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent";
 
 export default function ScorePage() {
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
   const router = useRouter();
@@ -120,7 +122,7 @@ export default function ScorePage() {
     undo,
     finish,
     reload,
-  } = useGame(id);
+  } = useGame(id, t);
 
   const [showOutcomes, setShowOutcomes] = useState(false);
   const [showCourtesy, setShowCourtesy] = useState(false);
@@ -170,12 +172,12 @@ export default function ScorePage() {
   const canUseCourtesy = rules.courtesyRunner && courtesyOptions.length > 0;
 
   function playerName(playerId: string): string {
-    if (!game) return "Jugador";
+    if (!game) return t("scorer.player.unnamed");
     for (const side of ["away", "home"] as const) {
       const player = game.lineups[side]?.players.find((entry) => entry.id === playerId);
       if (player) return player.name;
     }
-    return "Jugador";
+    return t("scorer.player.unnamed");
   }
 
   /**
@@ -286,7 +288,7 @@ export default function ScorePage() {
         }),
       );
       if (!placed) return;
-      await append(note(id, 0, { text: "Corredor automático (extra innings)" }));
+      await append(note(id, 0, { text: t("scorer.score.note.autoRunner") }));
     } finally {
       setActing(false);
     }
@@ -309,7 +311,11 @@ export default function ScorePage() {
         }),
       );
       if (!replaced) return;
-      await append(note(id, 0, { text: `Corredor cortés en ${from}.ª base` }));
+      await append(
+        note(id, 0, {
+          text: t("scorer.score.note.courtesyRunner", { base: from }),
+        }),
+      );
       setShowCourtesy(false);
     } finally {
       setActing(false);
@@ -358,7 +364,7 @@ export default function ScorePage() {
         interference(id, 0, {
           batter: batter.id,
           kind: "catcher",
-          description: "Interferencia del receptor",
+          description: t("scorer.score.note.catcherInterference"),
         }),
       );
     } finally {
@@ -421,7 +427,7 @@ export default function ScorePage() {
     setEndBanner(null);
     try {
       await append(
-        gameSuspend(id, 0, { reason: "Suspensión registrada por el anotador" }),
+        gameSuspend(id, 0, { reason: t("scorer.score.note.suspensionReason") }),
       );
       setConfirmFinish(false);
     } finally {
@@ -452,7 +458,10 @@ export default function ScorePage() {
       if (ejected) {
         await append(
           note(id, 0, {
-            text: `Expulsión: ${selection.personName} — ${selection.reason}`,
+            text: t("scorer.score.note.ejection", {
+              name: selection.personName,
+              reason: selection.reason,
+            }),
           }),
         );
       }
@@ -474,9 +483,13 @@ export default function ScorePage() {
 
   if (loading) {
     return (
-      <ScorerShell title="Anotar" backHref={id ? `/score/${id}` : "/score"} gameId={id || undefined}>
+      <ScorerShell
+        title={t("scorer.score.title")}
+        backHref={id ? `/score/${id}` : "/score"}
+        gameId={id || undefined}
+      >
         <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-          Abriendo el juego…
+          {t("scorer.score.loading")}
         </p>
       </ScorerShell>
     );
@@ -484,13 +497,17 @@ export default function ScorePage() {
 
   if (!game || !state) {
     return (
-      <ScorerShell title="Anotar" backHref="/score" gameId={id || undefined}>
+      <ScorerShell
+        title={t("scorer.score.title")}
+        backHref="/score"
+        gameId={id || undefined}
+      >
         <div className="border border-line-strong bg-raised px-space-md py-space-md">
           <p className="font-display text-headline-sm text-ink">
-            {error ?? "No encontramos ese juego."}
+            {error ?? t("scorer.score.gameNotFound")}
           </p>
           <Link href="/score" className={`${secondaryButton} mt-space-md`}>
-            Volver al inicio
+            {t("scorer.score.backHome")}
           </Link>
         </div>
       </ScorerShell>
@@ -505,7 +522,7 @@ export default function ScorePage() {
         gameId={game.id}
       >
         <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-          Este juego todavía no tiene alineaciones. Abriendo la preparación…
+          {t("scorer.score.noLineups")}
         </p>
       </ScorerShell>
     );
@@ -514,17 +531,20 @@ export default function ScorePage() {
   if (user && !hasScoringRole(memberships)) {
     const statusLabel = isFinished(state.status)
       ? state.status === "forfeit"
-        ? "Juego forfeit"
-        : "Final"
+        ? t("scorer.score.forfeit")
+        : t("scorer.score.final")
       : state.status === "suspended"
-        ? "Juego suspendido"
-        : `Entrada ${state.inning} · ${state.half === "top" ? "Alta" : "Baja"}`;
+        ? t("scorer.score.suspended")
+        : t("scorer.score.inningSubtitle", {
+            inning: state.inning,
+            half: t(state.half === "top" ? "scorer.half.top" : "scorer.half.bottom"),
+          });
 
     return (
       <ScorerShell
         title={`${game.awayTeam} @ ${game.homeTeam}`}
         backHref={`/score/${game.id}`}
-        backLabel="Juego"
+        backLabel={t("scorer.score.gameBack")}
         gameId={game.id}
         hideSync
       >
@@ -539,16 +559,16 @@ export default function ScorePage() {
     );
   }
 
-  const half = state.half === "top" ? "Alta" : "Baja";
+  const half = t(state.half === "top" ? "scorer.half.top" : "scorer.half.bottom");
   const finished = isFinished(state.status);
   const suspended = state.status === "suspended";
   const closing = finishMode(state);
   const hasStart = events.some((entry) => entry.event.type === "game.start");
   const subtitle = finished
-    ? "Final"
+    ? t("scorer.score.final")
     : suspended
-      ? "Suspendido"
-      : `Entrada ${state.inning} · ${half}`;
+      ? t("scorer.score.suspended")
+      : t("scorer.score.inningSubtitle", { inning: state.inning, half });
 
   const actions = finished ? undefined : (
     <>
@@ -559,7 +579,7 @@ export default function ScorePage() {
           onClick={() => void handleResume()}
           disabled={working}
         >
-          Reanudar
+          {t("scorer.score.resume")}
         </button>
       ) : (
         <>
@@ -569,7 +589,7 @@ export default function ScorePage() {
             onClick={() => setConfirmFinish(true)}
             disabled={working}
           >
-            Finalizar
+            {t("scorer.score.finish")}
           </button>
           <button
             type="button"
@@ -577,7 +597,7 @@ export default function ScorePage() {
             onClick={() => void handleSuspend()}
             disabled={working}
           >
-            Suspender
+            {t("scorer.score.suspend")}
           </button>
         </>
       )}
@@ -591,7 +611,7 @@ export default function ScorePage() {
         }}
         disabled={working}
       >
-        Expulsar
+        {t("scorer.score.eject")}
       </button>
     </>
   );
@@ -615,7 +635,7 @@ export default function ScorePage() {
       title={`${game.awayTeam} @ ${game.homeTeam}`}
       subtitle={subtitle}
       backHref={`/score/${game.id}`}
-      backLabel="Juego"
+      backLabel={t("scorer.score.gameBack")}
       actions={actions}
       gameId={game.id}
       wide
@@ -629,16 +649,14 @@ export default function ScorePage() {
             >
               <p className="font-body text-body-sm text-ink">
                 {recoveryNote}
-                {recovered > 0
-                  ? " · Ya están en este dispositivo."
-                  : null}
+                {recovered > 0 ? ` · ${t("scorer.score.recoveredLocal")}` : null}
               </p>
               <button
                 type="button"
                 onClick={() => setShowRecoveryNote(false)}
                 className={secondaryButton}
               >
-                Cerrar
+                {t("common.close")}
               </button>
             </div>
           ) : null}
@@ -689,10 +707,10 @@ export default function ScorePage() {
               {suspended ? (
                 <section className="border border-line-strong bg-raised px-space-md py-space-md">
                   <p className="font-label-caps text-label-caps uppercase text-accent">
-                    Juego suspendido
+                    {t("scorer.score.suspended")}
                   </p>
                   <p className="mt-space-xs font-body text-body-md text-ink-muted">
-                    Reanuda el juego para seguir anotando desde donde quedó.
+                    {t("scorer.score.resumeBody")}
                   </p>
                   <button
                     type="button"
@@ -700,7 +718,7 @@ export default function ScorePage() {
                     onClick={() => void handleResume()}
                     disabled={working}
                   >
-                    Reanudar
+                    {t("scorer.score.resume")}
                   </button>
                 </section>
               ) : (
@@ -708,16 +726,16 @@ export default function ScorePage() {
                   {confirmFinish ? (
                     <section className="border border-line-strong bg-raised px-space-md py-space-md">
                       <p className="font-label-caps text-label-caps uppercase text-accent">
-                        {finishTitle(closing)}
+                        {finishTitle(closing, t)}
                       </p>
                       <p className="mt-space-xs font-display text-headline-sm text-ink">
                         {game.awayTeam} {state.score.away} — {state.score.home} {game.homeTeam}
                       </p>
                       <p className="mt-space-xs font-body text-body-sm text-ink-muted">
-                        Entrada {state.inning} · {half}
+                        {t("scorer.score.inningSubtitle", { inning: state.inning, half })}
                       </p>
                       <p className="mt-space-xs font-body text-body-md text-ink-muted">
-                        {finishExplanation(state, closing)}
+                        {finishExplanation(state, closing, t)}
                       </p>
                       <div className="mt-space-md flex flex-wrap gap-space-sm">
                         {closing === "completed" ? (
@@ -728,7 +746,7 @@ export default function ScorePage() {
                               onClick={() => void handleFinish("completed")}
                               disabled={working}
                             >
-                              Sí, finalizar
+                              {t("scorer.score.confirmFinish")}
                             </button>
                             <button
                               type="button"
@@ -736,7 +754,7 @@ export default function ScorePage() {
                               onClick={() => setConfirmFinish(false)}
                               disabled={working}
                             >
-                              Cancelar
+                              {t("common.cancel")}
                             </button>
                           </>
                         ) : closing === "shortened" ? (
@@ -747,7 +765,7 @@ export default function ScorePage() {
                               onClick={() => void handleFinish("shortened")}
                               disabled={working}
                             >
-                              Finalizar como juego corto
+                              {t("scorer.score.confirmShortened")}
                             </button>
                             <button
                               type="button"
@@ -755,7 +773,7 @@ export default function ScorePage() {
                               onClick={() => setConfirmFinish(false)}
                               disabled={working}
                             >
-                              Seguir anotando
+                              {t("scorer.score.keepScoring")}
                             </button>
                           </>
                         ) : (
@@ -765,7 +783,7 @@ export default function ScorePage() {
                             onClick={() => setConfirmFinish(false)}
                             disabled={working}
                           >
-                            Volver
+                            {t("common.back")}
                           </button>
                         )}
                       </div>
@@ -777,7 +795,7 @@ export default function ScorePage() {
                       role="status"
                       className="border-l-4 border-gold bg-surface-low px-space-sm py-space-sm font-body text-body-md text-ink"
                     >
-                      Límite de lanzamientos alcanzado ({rules.pitchLimit})
+                      {t("scorer.score.pitchLimitReached", { limit: rules.pitchLimit ?? 0 })}
                     </p>
                   ) : null}
 
@@ -785,8 +803,11 @@ export default function ScorePage() {
                     <section className="border-l-4 border-accent bg-accent-soft px-space-sm py-space-sm">
                       <p className="font-display text-headline-sm text-ink">
                         {endBanner.kind === "mercy"
-                          ? `Misericordia: ${endBanner.runs} carreras desde la ${endBanner.afterInning}.ª`
-                          : "Regulación completa"}
+                          ? t("scorer.score.mercyBanner", {
+                              runs: endBanner.runs,
+                              inning: endBanner.afterInning,
+                            })
+                          : t("scorer.score.regulationComplete")}
                       </p>
                       <div className="mt-space-sm flex flex-wrap gap-space-sm">
                         <button
@@ -795,7 +816,7 @@ export default function ScorePage() {
                           onClick={() => setConfirmFinish(true)}
                           disabled={working}
                         >
-                          Finalizar
+                          {t("scorer.score.finish")}
                         </button>
                         <button
                           type="button"
@@ -803,7 +824,7 @@ export default function ScorePage() {
                           onClick={() => setEndBanner(null)}
                           disabled={working}
                         >
-                          Seguir
+                          {t("scorer.score.continue")}
                         </button>
                       </div>
                     </section>
@@ -816,7 +837,7 @@ export default function ScorePage() {
                       onClick={() => void placeAutomaticRunner()}
                       disabled={working || !previousBatter}
                     >
-                      Colocar corredor automático en 2.ª
+                      {t("scorer.score.placeRunner")}
                     </button>
                   ) : null}
 
@@ -827,7 +848,7 @@ export default function ScorePage() {
                       onClick={() => setShowCourtesy((current) => !current)}
                       disabled={working}
                     >
-                      Corredor cortés
+                      {t("scorer.score.courtesyRunner")}
                     </button>
                   ) : null}
 
@@ -854,7 +875,7 @@ export default function ScorePage() {
                       }}
                       disabled={working}
                     >
-                      Robo / corredor
+                      {t("scorer.score.stealRunner")}
                     </button>
                     <button
                       type="button"
@@ -867,7 +888,7 @@ export default function ScorePage() {
                       }}
                       disabled={working}
                     >
-                      Cambio
+                      {t("scorer.score.substitution")}
                     </button>
                     <button
                       type="button"
@@ -875,7 +896,7 @@ export default function ScorePage() {
                       onClick={() => void recordInterference()}
                       disabled={working || !batter}
                     >
-                      Interferencia
+                      {t("scorer.score.interference")}
                     </button>
                   </div>
 
@@ -924,12 +945,11 @@ export default function ScorePage() {
                     onClick={() => void handleUndo()}
                     disabled={!canUndo || working}
                   >
-                    Deshacer
+                    {t("scorer.score.undo")}
                   </button>
 
                   <p className="font-body text-body-sm text-ink-muted">
-                    Cada toque se guarda en este dispositivo al instante. La barra superior
-                    sube las jugadas pendientes cuando hay conexión.
+                    {t("scorer.score.autoSaveNote")}
                   </p>
                 </>
               )}
@@ -971,23 +991,29 @@ function FinalCard({
   gameId,
   status,
 }: FinalCardProps) {
+  const { t } = useI18n();
+
   return (
     <section className="border border-line-strong bg-raised px-space-md py-space-lg text-center">
       <p className="font-label-caps text-label-caps uppercase text-accent">
-        {status === "forfeit" ? "Juego forfeit" : status === "suspended" ? "Juego suspendido" : "Final"}
+        {status === "forfeit"
+          ? t("scorer.score.forfeit")
+          : status === "suspended"
+            ? t("scorer.score.suspended")
+            : t("scorer.score.final")}
       </p>
       <h2 className="mt-space-xs font-display text-headline-lg-mobile text-ink">
         {awayTeam} {awayScore} — {homeScore} {homeTeam}
       </h2>
       <p className="mt-space-sm font-body text-body-md text-ink-muted">
-        El juego quedó cerrado en este dispositivo.
+        {t("scorer.score.finalBody")}
       </p>
       <div className="mt-space-lg flex flex-wrap justify-center gap-space-sm">
         <Link href="/score" className={primaryButton}>
-          Volver al inicio
+          {t("scorer.score.backHome")}
         </Link>
         <a href={`${VIEWER_URL}/score/${gameId}`} className={secondaryButton}>
-          Ver en el visor
+          {t("scorer.score.viewInViewer")}
         </a>
       </div>
     </section>

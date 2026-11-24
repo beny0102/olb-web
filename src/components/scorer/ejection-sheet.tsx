@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { EjectionPayload } from "@olb/contract/types";
+import { useI18n } from "@/components/i18n-provider";
 import type { Lineup, TeamSide } from "@/lib/scorer/types";
 
 export type EjectionRole = EjectionPayload["role"];
@@ -21,13 +22,7 @@ interface EjectionSheetProps {
   disabled?: boolean;
 }
 
-const roles: Array<{ value: EjectionRole; label: string }> = [
-  { value: "player", label: "Jugador" },
-  { value: "coach", label: "Entrenador" },
-  { value: "manager", label: "Mánager" },
-  { value: "umpire", label: "Árbitro" },
-  { value: "other", label: "Otra persona" },
-];
+const roles: EjectionRole[] = ["player", "coach", "manager", "umpire", "other"];
 
 const fieldClass =
   "mt-space-xs min-h-12 w-full rounded-none border border-line-strong bg-surface px-space-sm font-body text-body-md text-ink focus:border-accent disabled:bg-surface-low";
@@ -41,6 +36,7 @@ export function EjectionSheet({
   onCancel,
   disabled = false,
 }: EjectionSheetProps) {
+  const { t } = useI18n();
   const [personId, setPersonId] = useState("");
   const [manualName, setManualName] = useState("");
   const [role, setRole] = useState<EjectionRole>("player");
@@ -75,39 +71,39 @@ export function EjectionSheet({
   return (
     <section className="border border-line-strong bg-surface-low p-space-sm">
       <p className="mb-space-sm font-label-caps text-label-caps uppercase text-ink-muted">
-        Expulsión
+        {t("scorer.ejection.title")}
       </p>
 
       <div className="grid gap-space-sm sm:grid-cols-2">
         <label className={labelClass}>
-          Persona
+          {t("scorer.ejection.person")}
           <select
             value={personId}
             disabled={disabled}
             onChange={(event) => setPersonId(event.target.value)}
             className={fieldClass}
           >
-            <option value="">Selecciona…</option>
+            <option value="">{t("scorer.ejection.select")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.label}
               </option>
             ))}
-            <option value="__manual">Otra persona…</option>
+            <option value="__manual">{t("scorer.ejection.otherPerson")}</option>
           </select>
         </label>
 
         <label className={labelClass}>
-          Rol
+          {t("scorer.ejection.role")}
           <select
             value={role}
             disabled={disabled}
             onChange={(event) => setRole(event.target.value as EjectionRole)}
             className={fieldClass}
           >
-            {roles.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
+            {roles.map((value) => (
+              <option key={value} value={value}>
+                {t(`scorer.ejection.role.${value}`)}
               </option>
             ))}
           </select>
@@ -115,27 +111,27 @@ export function EjectionSheet({
 
         {manual ? (
           <label className={`${labelClass} sm:col-span-2`}>
-            Nombre
+            {t("scorer.ejection.name")}
             <input
               type="text"
               value={manualName}
               disabled={disabled}
               onChange={(event) => setManualName(event.target.value)}
               className={fieldClass}
-              placeholder="Nombre de la persona"
+              placeholder={t("scorer.ejection.namePlaceholder")}
             />
           </label>
         ) : null}
 
         <label className={`${labelClass} sm:col-span-2`}>
-          Motivo
+          {t("scorer.ejection.reason")}
           <input
             type="text"
             value={reason}
             disabled={disabled}
             onChange={(event) => setReason(event.target.value)}
             className={fieldClass}
-            placeholder="Motivo de la expulsión"
+            placeholder={t("scorer.ejection.reasonPlaceholder")}
           />
         </label>
       </div>
@@ -147,7 +143,7 @@ export function EjectionSheet({
           disabled={disabled || !valid}
           className="inline-flex min-h-12 flex-1 items-center justify-center rounded-none border border-accent bg-accent px-space-md font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-50"
         >
-          Expulsar
+          {t("scorer.ejection.eject")}
         </button>
         <button
           type="button"
@@ -155,7 +151,7 @@ export function EjectionSheet({
           disabled={disabled}
           className="inline-flex min-h-12 flex-1 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink-muted hover:border-accent hover:text-accent"
         >
-          Cancelar
+          {t("common.cancel")}
         </button>
       </div>
     </section>

@@ -1,5 +1,7 @@
 import type { Event } from "@olb/contract/types";
+import type { Translate } from "@/lib/i18n/types";
 import { appliedEvents, type GameState } from "./fold";
+import { localized } from "./messages";
 import type { Lineup, Player } from "./types";
 
 export interface MercyRule {
@@ -79,16 +81,28 @@ export function normalizeRules(input: unknown): RulesProfile {
   };
 }
 
-/** Human-readable rule validation in Spanish. Empty means the profile is valid. */
-export function validateRules(rules: RulesProfile): string[] {
+/** Human-readable rule validation. Empty means the profile is valid. */
+export function validateRules(rules: RulesProfile, t?: Translate): string[] {
   const errors: string[] = [];
 
   if (!Number.isInteger(rules.innings) || rules.innings < 1 || rules.innings > 12) {
-    errors.push("Las entradas deben ser un número entero entre 1 y 12.");
+    errors.push(
+      localized(
+        t,
+        "scorer.rules.error.innings",
+        "Las entradas deben ser un número entero entre 1 y 12.",
+      ),
+    );
   }
 
   if (!Number.isInteger(rules.mercy.runs) || rules.mercy.runs < 1 || rules.mercy.runs > 30) {
-    errors.push("La diferencia de misericordia debe ser un número entero entre 1 y 30.");
+    errors.push(
+      localized(
+        t,
+        "scorer.rules.error.mercyRuns",
+        "La diferencia de misericordia debe ser un número entero entre 1 y 30.",
+      ),
+    );
   }
 
   if (
@@ -96,7 +110,13 @@ export function validateRules(rules: RulesProfile): string[] {
     rules.mercy.afterInning < 1 ||
     rules.mercy.afterInning > 12
   ) {
-    errors.push("La misericordia debe empezar en una entrada entre 1 y 12.");
+    errors.push(
+      localized(
+        t,
+        "scorer.rules.error.mercyAfter",
+        "La misericordia debe empezar en una entrada entre 1 y 12.",
+      ),
+    );
   }
 
   if (
@@ -105,7 +125,13 @@ export function validateRules(rules: RulesProfile): string[] {
       rules.inningLimit < 1 ||
       rules.inningLimit > 12)
   ) {
-    errors.push("El límite de entradas debe ser nulo o un entero entre 1 y 12.");
+    errors.push(
+      localized(
+        t,
+        "scorer.rules.error.inningLimit",
+        "El límite de entradas debe ser nulo o un entero entre 1 y 12.",
+      ),
+    );
   }
 
   if (
@@ -114,7 +140,13 @@ export function validateRules(rules: RulesProfile): string[] {
       rules.pitchLimit < 1 ||
       rules.pitchLimit > 300)
   ) {
-    errors.push("El límite de lanzamientos debe ser nulo o un entero entre 1 y 300.");
+    errors.push(
+      localized(
+        t,
+        "scorer.rules.error.pitchLimit",
+        "El límite de lanzamientos debe ser nulo o un entero entre 1 y 300.",
+      ),
+    );
   }
 
   return errors;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { localStore } from "@/lib/scorer/store";
 import { countPending, syncGame } from "@/lib/scorer/sync";
 
@@ -39,6 +40,7 @@ async function readCounts(gameId?: string): Promise<Counts> {
  * shows "Sin conexión", and a rejected event stops the run with its message.
  */
 export function SyncPill({ gameId }: SyncPillProps) {
+  const { t } = useI18n();
   const [counts, setCounts] = useState<Counts>({ pending: 0, total: 0 });
   const [online, setOnline] = useState(true);
   const [failureOffline, setFailureOffline] = useState(false);
@@ -98,7 +100,7 @@ export function SyncPill({ gameId }: SyncPillProps) {
 
     try {
       for (const id of targets) {
-        const result = await syncGame(store, id);
+        const result = await syncGame(store, id, t);
         if (result.error) {
           firstError = result.error;
           offline = result.offline;
@@ -119,7 +121,7 @@ export function SyncPill({ gameId }: SyncPillProps) {
         window.dispatchEvent(new Event("olb-sync-complete"));
       }
     }
-  }, [gameId, refresh]);
+  }, [gameId, refresh, t]);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -151,15 +153,17 @@ export function SyncPill({ gameId }: SyncPillProps) {
   }, [refresh, runSync]);
 
   const offline = !online || failureOffline;
-  const pendingLabel =
-    counts.pending === 1 ? "1 pendiente" : `${counts.pending} pendientes`;
+  const pendingLabel = t(
+    counts.pending === 1 ? "scorer.sync.pending.one" : "scorer.sync.pending.other",
+    { count: counts.pending },
+  );
   const label = syncing
-    ? "Sincronizando…"
+    ? t("scorer.sync.syncing")
     : offline
-      ? `Sin conexión · ${pendingLabel}`
+      ? t("scorer.sync.offline", { pending: pendingLabel })
       : counts.pending > 0
         ? pendingLabel
-        : `Al día · ${counts.total} eventos`;
+        : t("scorer.sync.upToDate", { events: t("scorer.sync.events", { count: counts.total }) });
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-space-sm">
@@ -188,7 +192,7 @@ export function SyncPill({ gameId }: SyncPillProps) {
         disabled={syncing}
         className="inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-60"
       >
-        Sincronizar
+        {t("scorer.sync.button")}
       </button>
     </div>
   );

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { getI18n } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Configuración inicial",
-  description:
-    "Crea la organización y la primera cuenta de administración de una instalación de Open League Baseball.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("scorer.meta.setupTitle"),
+    description: t("scorer.meta.setupDescription"),
+  };
+}
 
 export default function SetupLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return children;

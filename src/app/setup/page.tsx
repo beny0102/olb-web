@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ADMIN_TOKEN_KEY } from "@/lib/admin";
 import { AdminApiError, adminApiBase, login } from "@/lib/admin-api";
 import {
@@ -84,6 +86,7 @@ function Card({ accent, children }: { accent: "gold" | "crimson"; children: Reac
 }
 
 export default function SetupPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("loading");
   const [values, setValues] = useState<SetupFormValues>(EMPTY_FORM);
@@ -96,20 +99,22 @@ export default function SetupPage() {
 
   useEffect(() => {
     let active = true;
-    void setupStatus()
+    void setupStatus(t)
       .then((status) => {
         if (!active) return;
         setPhase(status.required ? "form" : "configured");
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setStatusError(error instanceof AdminApiError ? error.message : setupErrorMessage(0));
+        setStatusError(
+          error instanceof AdminApiError ? error.message : t("scorer.setupWizard.statusError"),
+        );
         setPhase("unreachable");
       });
     return () => {
       active = false;
     };
-  }, [statusAttempt]);
+  }, [statusAttempt, t]);
 
   function clearError(field: SetupField) {
     setErrors((current) => {
@@ -150,13 +155,13 @@ export default function SetupPage() {
     event.preventDefault();
     setMessage(null);
 
-    const nextErrors = validateSetupForm(values);
+    const nextErrors = validateSetupForm(values, t);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     setPending(true);
     try {
-      await submitSetup(values);
+      await submitSetup(values, t);
       // The token is single-use: drop it (and the passwords) from state right away.
       setValues((current) => ({
         ...current,
@@ -178,7 +183,9 @@ export default function SetupPage() {
         setPhase("manual-login");
       }
     } catch (error: unknown) {
-      setMessage(error instanceof AdminApiError ? error.message : setupErrorMessage(0));
+      setMessage(
+        error instanceof AdminApiError ? error.message : t("scorer.setupWizard.messageError"),
+      );
     } finally {
       setPending(false);
     }
@@ -188,18 +195,20 @@ export default function SetupPage() {
     <div className="min-h-dvh bg-surface font-body text-ink">
       <header className="bg-band text-band-ink">
         <div className="mx-auto w-full max-w-6xl px-4 py-10 md:px-8 md:py-14">
-          <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="block h-1 w-10 bg-gold" />
-            <span className="font-label-caps text-label-caps uppercase tracking-[0.08em] text-band-muted">
-              Open League Baseball
-            </span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="block h-1 w-10 bg-gold" />
+              <span className="font-label-caps text-label-caps uppercase tracking-[0.08em] text-band-muted">
+                {t("common.appName")}
+              </span>
+            </div>
+            <LocaleSwitcher />
           </div>
           <h1 className="mt-4 font-display text-display-hero-mobile uppercase md:text-display-hero">
-            Configuración inicial
+            {t("scorer.setupWizard.title")}
           </h1>
           <p className="mt-3 max-w-2xl font-body text-body-md text-band-muted">
-            Crea la organización de la liga y la primera cuenta de administración. Solo puede
-            hacerse una vez por instalación.
+            {t("scorer.setupWizard.intro")}
           </p>
         </div>
       </header>
@@ -207,46 +216,50 @@ export default function SetupPage() {
       <main className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] md:items-start md:px-8 md:py-12">
         <aside className="order-2 md:order-1">
           <span className="font-label-caps text-label-caps uppercase text-accent">
-            Primer arranque
+            {t("scorer.setupWizard.firstRun")}
           </span>
           <h2 className="mt-1 font-display text-headline-md uppercase text-ink">
-            De cero a una liga operable
+            {t("scorer.setupWizard.stepsTitle")}
           </h2>
           <ol className="mt-5 border-t border-line">
             <li className="flex gap-4 border-b border-line py-4">
               <span className="font-display text-tabular-stats text-ink-muted">01</span>
               <div className="min-w-0">
-                <p className="font-body text-body-md font-semibold text-ink">Organización</p>
+                <p className="font-body text-body-md font-semibold text-ink">
+                  {t("scorer.setupWizard.step1.title")}
+                </p>
                 <p className="mt-1 font-body text-body-sm text-ink-muted">
-                  Nombre e identificador público de la liga. El identificador aparece en las rutas
-                  y no debería cambiar después.
+                  {t("scorer.setupWizard.step1.body")}
                 </p>
               </div>
             </li>
             <li className="flex gap-4 border-b border-line py-4">
               <span className="font-display text-tabular-stats text-ink-muted">02</span>
               <div className="min-w-0">
-                <p className="font-body text-body-md font-semibold text-ink">Administrador</p>
+                <p className="font-body text-body-md font-semibold text-ink">
+                  {t("scorer.setupWizard.step2.title")}
+                </p>
                 <p className="mt-1 font-body text-body-sm text-ink-muted">
-                  La cuenta recibe el rol <span className="font-mono">org_admin</span> y administra
-                  usuarios, catálogo, juegos y membresías.
+                  {t("scorer.setupWizard.step2.bodyBefore")}{" "}
+                  <span className="font-mono">org_admin</span>{" "}
+                  {t("scorer.setupWizard.step2.bodyAfter")}
                 </p>
               </div>
             </li>
             <li className="flex gap-4 border-b border-line py-4">
               <span className="font-display text-tabular-stats text-ink-muted">03</span>
               <div className="min-w-0">
-                <p className="font-body text-body-md font-semibold text-ink">Consola</p>
+                <p className="font-body text-body-md font-semibold text-ink">
+                  {t("scorer.setupWizard.step3.title")}
+                </p>
                 <p className="mt-1 font-body text-body-sm text-ink-muted">
-                  Al terminar entrarás en la consola para crear la temporada, los equipos y el
-                  calendario.
+                  {t("scorer.setupWizard.step3.body")}
                 </p>
               </div>
             </li>
           </ol>
           <p className="mt-5 border-l-4 border-gold bg-surface-low px-3 py-2 font-body text-body-sm text-ink-muted">
-            Esta página deja de aceptar cambios cuando existe la primera cuenta. Si ya está
-            configurada, entra directamente en la consola.
+            {t("scorer.setupWizard.note")}
           </p>
         </aside>
 
@@ -255,10 +268,10 @@ export default function SetupPage() {
             <Card accent="gold">
               <div role="status" aria-live="polite" aria-busy="true">
                 <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-                  Comprobando
+                  {t("scorer.setupWizard.checking")}
                 </span>
                 <p className="mt-2 font-display text-headline-sm uppercase text-ink">
-                  Consultando el estado de la liga…
+                  {t("scorer.setupWizard.checkingBody")}
                 </p>
               </div>
             </Card>
@@ -268,17 +281,17 @@ export default function SetupPage() {
             <Card accent="crimson">
               <div role="alert">
                 <span className="font-label-caps text-label-caps uppercase text-accent">
-                  Sin conexión
+                  {t("scorer.setupWizard.offline")}
                 </span>
                 <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-                  No se pudo comprobar el estado
+                  {t("scorer.setupWizard.unreachableTitle")}
                 </h2>
                 <p className="mt-2 font-body text-body-sm text-ink-muted">{statusError}</p>
                 <p className="mt-2 font-body text-body-sm break-all text-ink-muted">
                   API: <span className="font-mono">{adminApiBase()}</span>
                 </p>
                 <button type="button" onClick={retryStatus} className={`${SECONDARY} mt-5 w-full md:w-auto`}>
-                  Reintentar
+                  {t("common.retry")}
                 </button>
               </div>
             </Card>
@@ -288,17 +301,16 @@ export default function SetupPage() {
             <Card accent="gold">
               <div role="status">
                 <span className="font-label-caps text-label-caps uppercase text-accent">
-                  Configuración completada
+                  {t("scorer.setupWizard.doneBadge")}
                 </span>
                 <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-                  La liga ya está configurada
+                  {t("scorer.setupWizard.configuredTitle")}
                 </h2>
                 <p className="mt-2 font-body text-body-sm text-ink-muted">
-                  Esta instalación ya tiene una organización y una cuenta de administración. Inicia
-                  sesión en la consola para gestionar la liga.
+                  {t("scorer.setupWizard.configuredBody")}
                 </p>
                 <Link href="/admin" className={`${BUTTON} mt-5 w-full md:w-auto`}>
-                  Ir a la consola
+                  {t("scorer.setupWizard.goConsole")}
                 </Link>
               </div>
             </Card>
@@ -308,19 +320,20 @@ export default function SetupPage() {
             <Card accent="gold">
               <div role="status">
                 <span className="font-label-caps text-label-caps uppercase text-accent">
-                  Configuración completada
+                  {t("scorer.setupWizard.doneBadge")}
                 </span>
                 <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-                  La liga quedó configurada
+                  {t("scorer.setupWizard.manualTitle")}
                 </h2>
                 <p className="mt-2 font-body text-body-sm text-ink-muted">
-                  La organización y el administrador se crearon correctamente. Inicia sesión a mano
-                  con{" "}
-                  <span className="font-mono break-all">{values.adminEmail || "tu correo"}</span> y
-                  la contraseña que elegiste.
+                  {t("scorer.setupWizard.manualBodyBefore")}{" "}
+                  <span className="font-mono break-all">
+                    {values.adminEmail || t("scorer.setupWizard.yourEmail")}
+                  </span>{" "}
+                  {t("scorer.setupWizard.manualBodyAfter")}
                 </p>
                 <Link href="/admin" className={`${BUTTON} mt-5 w-full md:w-auto`}>
-                  Iniciar sesión
+                  {t("scorer.setupWizard.signIn")}
                 </Link>
               </div>
             </Card>
@@ -329,14 +342,13 @@ export default function SetupPage() {
           {phase === "form" ? (
             <Card accent="gold">
               <span className="font-label-caps text-label-caps uppercase text-accent">
-                Datos de la liga
+                {t("scorer.setupWizard.formBadge")}
               </span>
               <h2 className="mt-1 font-display text-headline-sm uppercase text-ink">
-                Crear organización y administrador
+                {t("scorer.setupWizard.formTitle")}
               </h2>
               <p className="mt-2 font-body text-body-sm text-ink-muted">
-                Todos los campos son obligatorios. El token lo genera el servidor en el primer
-                arranque.
+                {t("scorer.setupWizard.formIntro")}
               </p>
 
               <form
@@ -347,13 +359,16 @@ export default function SetupPage() {
                 aria-busy={pending}
               >
                 <Field
-                  label="Token de configuración"
+                  label={t("scorer.setupWizard.token")}
                   htmlFor="setup-token"
                   hintId="setup-token-hint"
                   hint={
                     <>
-                      Está en <span className="font-mono">deploy/.setup-token</span> (permisos 0600)
-                      en el servidor o en la variable <span className="font-mono">SETUP_TOKEN</span>.
+                      {t("scorer.setupWizard.tokenHintBefore")}{" "}
+                      <span className="font-mono">deploy/.setup-token</span>{" "}
+                      {t("scorer.setupWizard.tokenHintMiddle")}{" "}
+                      <span className="font-mono">SETUP_TOKEN</span>
+                      {t("scorer.setupWizard.tokenHintAfter")}
                     </>
                   }
                   error={errors.token}
@@ -378,7 +393,7 @@ export default function SetupPage() {
 
                 <div className="grid gap-5 md:grid-cols-2">
                   <Field
-                    label="Nombre de la liga"
+                    label={t("scorer.setupWizard.orgName")}
                     htmlFor="setup-org-name"
                     error={errors.organizationName}
                     errorId="setup-org-name-error"
@@ -396,14 +411,14 @@ export default function SetupPage() {
                       value={values.organizationName}
                       onChange={(event) => updateOrganizationName(event.target.value)}
                       className={INPUT}
-                      placeholder="Liga Metropolitana"
+                      placeholder={t("scorer.setupWizard.orgNamePlaceholder")}
                     />
                   </Field>
 
                   <Field
-                    label="Identificador de la liga"
+                    label={t("scorer.setupWizard.orgSlug")}
                     htmlFor="setup-org-slug"
-                    hint="Minúsculas, números y guiones; no se puede cambiar después."
+                    hint={t("scorer.setupWizard.orgSlugHint")}
                     hintId="setup-org-slug-hint"
                     error={errors.organizationSlug}
                     errorId="setup-org-slug-error"
@@ -424,14 +439,14 @@ export default function SetupPage() {
                       value={values.organizationSlug}
                       onChange={(event) => updateSlug(event.target.value)}
                       className={INPUT}
-                      placeholder="liga-metropolitana"
+                      placeholder={t("scorer.setupWizard.orgSlugPlaceholder")}
                     />
                   </Field>
                 </div>
 
                 <div className="grid gap-5 md:grid-cols-2">
                   <Field
-                    label="Nombre del administrador"
+                    label={t("scorer.setupWizard.adminName")}
                     htmlFor="setup-admin-name"
                     error={errors.adminName}
                     errorId="setup-admin-name-error"
@@ -451,7 +466,7 @@ export default function SetupPage() {
                   </Field>
 
                   <Field
-                    label="Correo del administrador"
+                    label={t("scorer.setupWizard.adminEmail")}
                     htmlFor="setup-admin-email"
                     error={errors.adminEmail}
                     errorId="setup-admin-email-error"
@@ -468,16 +483,18 @@ export default function SetupPage() {
                       value={values.adminEmail}
                       onChange={(event) => update("adminEmail", event.target.value)}
                       className={INPUT}
-                      placeholder="admin@liga.olb"
+                      placeholder={t("scorer.setupWizard.adminEmailPlaceholder")}
                     />
                   </Field>
                 </div>
 
                 <div className="grid gap-5 md:grid-cols-2">
                   <Field
-                    label="Contraseña"
+                    label={t("scorer.setupWizard.password")}
                     htmlFor="setup-admin-password"
-                    hint={`Mínimo ${SETUP_PASSWORD_MIN_LENGTH} caracteres.`}
+                    hint={t("scorer.setupWizard.passwordHint", {
+                      min: SETUP_PASSWORD_MIN_LENGTH,
+                    })}
                     hintId="setup-admin-password-hint"
                     error={errors.adminPassword}
                     errorId="setup-admin-password-error"
@@ -502,7 +519,7 @@ export default function SetupPage() {
                   </Field>
 
                   <Field
-                    label="Confirmar contraseña"
+                    label={t("scorer.setupWizard.confirmPassword")}
                     htmlFor="setup-admin-password-confirm"
                     error={errors.confirmPassword}
                     errorId="setup-admin-password-confirm-error"
@@ -536,7 +553,9 @@ export default function SetupPage() {
                 ) : null}
 
                 <button type="submit" disabled={pending} className={`${BUTTON} w-full`}>
-                  {pending ? "Configurando…" : "Crear liga y administrador"}
+                  {pending
+                    ? t("scorer.setupWizard.submitting")
+                    : t("scorer.setupWizard.submit")}
                 </button>
               </form>
             </Card>

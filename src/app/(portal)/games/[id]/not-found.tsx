@@ -2,8 +2,10 @@ import Link from "next/link";
 import { PortalFooter } from "@/components/portal/footer";
 import { PortalHeader } from "@/components/portal/header";
 import { Arrow } from "@/components/portal/primitives";
+import { getI18n } from "@/lib/i18n/server";
 
-export default function GameNotFound() {
+export default async function GameNotFound() {
+  const { t } = await getI18n();
   return (
     <>
       <PortalHeader active={null} />
@@ -11,16 +13,15 @@ export default function GameNotFound() {
         <div className="max-w-2xl">
           <div className="border-b border-line pb-4">
             <span className="block font-label-caps text-label-caps uppercase text-accent">
-              Error 404
+              {t("portal.notFound.kicker")}
             </span>
             <h1 className="mt-1 font-display text-headline-md uppercase text-ink sm:text-headline-lg">
-              Ese juego no existe.
+              {t("portal.game.notFoundTitle")}
             </h1>
           </div>
 
           <p className="mt-4 max-w-xl font-body text-body-md text-ink-muted">
-            El identificador no está en el registro de la Liga Metropolitana. Vuelve a la
-            portada para ver la jornada o abre la demostración estática.
+            {t("portal.game.notFoundBody")}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -28,13 +29,13 @@ export default function GameNotFound() {
               href="/"
               className="inline-flex items-center gap-2 border-b-2 border-transparent bg-band px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
             >
-              Volver a la portada <Arrow />
+              {t("portal.common.backHome")} <Arrow />
             </Link>
             <Link
               href="/demo"
               className="inline-flex items-center gap-2 border border-band bg-transparent px-6 py-3 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band transition-colors hover:bg-band hover:text-band-ink"
             >
-              Ver la demostración <Arrow />
+              {t("portal.game.notFoundDemo")} <Arrow />
             </Link>
           </div>
         </div>

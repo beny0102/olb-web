@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/scorer/api";
+import { useI18n } from "@/components/i18n-provider";
+import { ApiError, apiErrorLabel } from "@/lib/scorer/api";
 import { useAuth } from "./auth-provider";
 
 const FIELD_CLASS =
@@ -12,6 +13,7 @@ const LABEL_CLASS =
 
 /** Email/password login. The local game list stays usable without a session. */
 export function LoginCard() {
+  const { t } = useI18n();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,9 +29,10 @@ export function LoginCard() {
       await login(email.trim(), password);
     } catch (caught) {
       setError(
-        caught instanceof ApiError
-          ? caught.message
-          : "No pudimos iniciar sesión. Inténtalo de nuevo.",
+        apiErrorLabel(caught, t) ??
+          (caught instanceof ApiError
+            ? caught.message
+            : t("scorer.login.error")),
       );
     } finally {
       setSubmitting(false);
@@ -43,11 +46,10 @@ export function LoginCard() {
     >
       <header className="border-b border-line px-space-md py-space-sm">
         <h2 id="login-heading" className="font-display text-headline-sm text-ink">
-          Entrar a la liga
+          {t("scorer.login.title")}
         </h2>
         <p className="mt-space-xs font-body text-body-sm text-ink-muted">
-          Inicia sesión para ver los juegos programados de tu equipo. Los juegos
-          de este dispositivo siguen disponibles sin conexión.
+          {t("scorer.login.intro")}
         </p>
       </header>
 
@@ -56,20 +58,20 @@ export function LoginCard() {
         className="space-y-space-md px-space-md py-space-md"
       >
         <label className={LABEL_CLASS}>
-          Correo
+          {t("scorer.login.email")}
           <input
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
             autoComplete="username"
-            placeholder="tu@equipo.olb"
+            placeholder={t("scorer.login.emailPlaceholder")}
             className={FIELD_CLASS}
           />
         </label>
 
         <label className={LABEL_CLASS}>
-          Contraseña
+          {t("scorer.login.password")}
           <input
             type="password"
             value={password}
@@ -90,7 +92,7 @@ export function LoginCard() {
         ) : null}
 
         <p className="font-body text-body-sm text-ink-muted">
-          Demo: tiburones@liga-metropolitana.olb · olb-demo-tiburones
+          {t("scorer.login.demo")}
         </p>
 
         <button
@@ -98,7 +100,7 @@ export function LoginCard() {
           disabled={submitting}
           className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-60"
         >
-          {submitting ? "Entrando…" : "Entrar"}
+          {submitting ? t("scorer.login.submitting") : t("scorer.login.submit")}
         </button>
       </form>
     </section>

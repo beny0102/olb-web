@@ -1,5 +1,7 @@
-import { ApiError, appendEvent } from "./api";
+import type { Translate } from "@/lib/i18n/types";
+import { ApiError, apiErrorLabel, appendEvent } from "./api";
 import type { GameStore } from "./db";
+import { localized } from "./messages";
 
 /** The outcome of one drain of the local outbox for a game. */
 export interface SyncResult {
@@ -19,12 +21,13 @@ function failure(
   caught: unknown,
   synced: number,
   pending: number,
+  t?: Translate,
 ): SyncResult {
   if (caught instanceof ApiError) {
     return {
       synced,
       pending,
-      error: caught.message,
+      error: apiErrorLabel(caught, t) ?? caught.message,
       retryable: caught.status === 0 || caught.status >= 500,
       offline: caught.status === 0,
     };
@@ -33,7 +36,7 @@ function failure(
   return {
     synced,
     pending,
-    error: "No pudimos sincronizar las jugadas.",
+    error: localized(t, "scorer.sync.error", "No pudimos sincronizar las jugadas."),
     retryable: true,
     offline: false,
   };
@@ -50,6 +53,7 @@ function failure(
 export async function syncGame(
   store: GameStore,
   gameId: string,
+  t?: Translate,
 ): Promise<SyncResult> {
   let synced = 0;
 
@@ -60,7 +64,7 @@ export async function syncGame(
       synced += 1;
     } catch (caught) {
       const pending = (await store.pendingEvents(gameId)).length;
-      return failure(caught, synced, pending);
+      return failure(caught, synced, pending, t);
     }
   }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { SubstitutionPayload } from "@olb/contract/types";
+import { useI18n } from "@/components/i18n-provider";
 import type {
   FieldingPosition,
   Lineup,
@@ -30,43 +31,48 @@ interface SubstitutionSheetProps {
   disabled?: boolean;
 }
 
-const positions: Array<{ value: FieldingPosition; label: string }> = [
-  { value: "1", label: "P" },
-  { value: "2", label: "C" },
-  { value: "3", label: "1B" },
-  { value: "4", label: "2B" },
-  { value: "5", label: "3B" },
-  { value: "6", label: "SS" },
-  { value: "7", label: "LF" },
-  { value: "8", label: "CF" },
-  { value: "9", label: "RF" },
-  { value: "DH", label: "DH" },
-  { value: "PH", label: "PH" },
-  { value: "PR", label: "PR" },
+const positions: FieldingPosition[] = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "DH",
+  "PH",
+  "PR",
 ];
 
-const reasons: Array<{ value: SubstitutionReason; label: string }> = [
-  { value: "tactical", label: "Táctica" },
-  { value: "injury", label: "Lesión" },
-  { value: "pitch_count", label: "Límite de lanzamientos" },
-  { value: "courtesy", label: "Cortesía" },
-  { value: "reentry", label: "Reingreso" },
-  { value: "other", label: "Otra" },
+const POSITION_LABELS: Record<FieldingPosition, string> = {
+  "1": "P",
+  "2": "C",
+  "3": "1B",
+  "4": "2B",
+  "5": "3B",
+  "6": "SS",
+  "7": "LF",
+  "8": "CF",
+  "9": "RF",
+  DH: "DH",
+  PH: "PH",
+  PR: "PR",
+};
+
+const reasons: SubstitutionReason[] = [
+  "tactical",
+  "injury",
+  "pitch_count",
+  "courtesy",
+  "reentry",
+  "other",
 ];
 
 const fieldClass =
   "mt-space-xs min-h-12 w-full rounded-none border border-line-strong bg-surface px-space-sm font-body text-body-md text-ink focus:border-accent disabled:bg-surface-low";
 const labelClass = "block font-label-caps text-label-caps uppercase text-ink-muted";
-
-function playerLabel(player: Player): string {
-  return `${player.battingSlot}. ${player.name.trim() || "Sin nombre"} · ${player.position}`;
-}
-
-function rosterLabel(player: RosterPlayer): string {
-  return [player.jersey ? `#${player.jersey}` : null, player.name, player.position]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 /** Pick the player leaving, the player entering and the reason. */
 export function SubstitutionSheet({
@@ -77,6 +83,7 @@ export function SubstitutionSheet({
   onCancel,
   disabled = false,
 }: SubstitutionSheetProps) {
+  const { t } = useI18n();
   const [side, setSide] = useState<TeamSide>("away");
   const [playerOutId, setPlayerOutId] = useState("");
   const [playerInId, setPlayerInId] = useState("");
@@ -97,6 +104,16 @@ export function SubstitutionSheet({
     available.find((player) => player.id === playerInId) ?? available[0] ?? null;
   const manual = playerInId === "__manual" || (!playerIn && manualName.trim() !== "");
   const position = positionOverride || playerOut?.position || "1";
+
+  function playerLabel(player: Player): string {
+    return `${player.battingSlot}. ${player.name.trim() || t("scorer.player.noName")} · ${player.position}`;
+  }
+
+  function rosterLabel(player: RosterPlayer): string {
+    return [player.jersey ? `#${player.jersey}` : null, player.name, player.position]
+      .filter(Boolean)
+      .join(" · ");
+  }
 
   function changeSide(next: TeamSide): void {
     setSide(next);
@@ -130,25 +147,29 @@ export function SubstitutionSheet({
   return (
     <section className="border border-line-strong bg-surface-low p-space-sm">
       <p className="mb-space-sm font-label-caps text-label-caps uppercase text-ink-muted">
-        Cambio de jugador
+        {t("scorer.substitution.title")}
       </p>
 
       <div className="grid gap-space-sm sm:grid-cols-2">
         <label className={labelClass}>
-          Equipo
+          {t("scorer.substitution.team")}
           <select
             value={side}
             disabled={disabled}
             onChange={(event) => changeSide(event.target.value as TeamSide)}
             className={fieldClass}
           >
-            <option value="away">Visitante · {teams.away}</option>
-            <option value="home">Local · {teams.home}</option>
+            <option value="away">
+              {t("scorer.side.away")} · {teams.away}
+            </option>
+            <option value="home">
+              {t("scorer.side.home")} · {teams.home}
+            </option>
           </select>
         </label>
 
         <label className={labelClass}>
-          Sale
+          {t("scorer.substitution.out")}
           <select
             value={playerOut?.id ?? ""}
             disabled={disabled || !lineup}
@@ -162,13 +183,13 @@ export function SubstitutionSheet({
                 </option>
               ))
             ) : (
-              <option value="">Sin alineación</option>
+              <option value="">{t("scorer.substitution.noLineup")}</option>
             )}
           </select>
         </label>
 
         <label className={labelClass}>
-          Entra
+          {t("scorer.substitution.in")}
           <select
             value={manual ? "__manual" : playerIn?.id ?? ""}
             disabled={disabled}
@@ -180,12 +201,12 @@ export function SubstitutionSheet({
                 {rosterLabel(player)}
               </option>
             ))}
-            <option value="__manual">Otro nombre…</option>
+            <option value="__manual">{t("scorer.substitution.otherName")}</option>
           </select>
         </label>
 
         <label className={labelClass}>
-          Posición
+          {t("scorer.substitution.position")}
           <select
             value={position}
             disabled={disabled}
@@ -193,8 +214,8 @@ export function SubstitutionSheet({
             className={fieldClass}
           >
             {positions.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
+              <option key={entry} value={entry}>
+                {POSITION_LABELS[entry]}
               </option>
             ))}
           </select>
@@ -202,20 +223,20 @@ export function SubstitutionSheet({
 
         {manual ? (
           <label className={`${labelClass} sm:col-span-2`}>
-            Nombre
+            {t("scorer.substitution.name")}
             <input
               type="text"
               value={manualName}
               disabled={disabled}
               onChange={(event) => setManualName(event.target.value)}
               className={fieldClass}
-              placeholder="Nombre del jugador"
+              placeholder={t("scorer.substitution.namePlaceholder")}
             />
           </label>
         ) : null}
 
         <label className={`${labelClass} sm:col-span-2`}>
-          Motivo
+          {t("scorer.substitution.reason")}
           <select
             value={reason}
             disabled={disabled}
@@ -223,8 +244,8 @@ export function SubstitutionSheet({
             className={fieldClass}
           >
             {reasons.map((entry) => (
-              <option key={entry.value} value={entry.value}>
-                {entry.label}
+              <option key={entry} value={entry}>
+                {t(`scorer.substitution.reasons.${entry}`)}
               </option>
             ))}
           </select>
@@ -238,7 +259,7 @@ export function SubstitutionSheet({
           disabled={disabled || !playerOut || (!manual && !playerIn) || (manual && manualName.trim() === "")}
           className="inline-flex min-h-12 flex-1 items-center justify-center rounded-none border border-accent bg-accent px-space-md font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-50"
         >
-          Cambiar
+          {t("scorer.substitution.submit")}
         </button>
         <button
           type="button"
@@ -246,7 +267,7 @@ export function SubstitutionSheet({
           disabled={disabled}
           className="inline-flex min-h-12 flex-1 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink-muted hover:border-accent hover:text-accent"
         >
-          Cancelar
+          {t("common.cancel")}
         </button>
       </div>
     </section>

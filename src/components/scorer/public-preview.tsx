@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Event } from "@olb/contract/types";
 import { Bases } from "./bases";
+import { useI18n } from "@/components/i18n-provider";
 import { getBoxScore, type GameBoxScore } from "@/lib/scorer/api";
 import { VIEWER_URL } from "@/lib/scorer/config";
+import { statusLabel } from "@/lib/format";
 import type { GameState } from "@/lib/scorer/fold";
 import {
   deriveLinescore,
@@ -15,12 +17,6 @@ import {
 
 type Tab = "live" | "breakdown";
 type BoxState = "idle" | "loading" | "ready" | "error";
-
-const STATUS_COPY = {
-  scheduled: "Programado",
-  live: "En vivo",
-  final: "Final",
-} as const;
 
 const STATUS_TONE = {
   scheduled: "border border-line-strong text-ink-muted",
@@ -117,20 +113,21 @@ function LiveTab({
   batter,
   pitcher,
 }: Omit<PublicPreviewProps, "gameId" | "pending">) {
-  const half = state.half === "top" ? "Alta" : "Baja";
+  const { t } = useI18n();
+  const half = t(state.half === "top" ? "scorer.half.top" : "scorer.half.bottom");
 
   return (
     <div>
       <div className="space-y-space-xs border-b border-band-muted/40 bg-band px-space-sm py-space-sm text-band-ink">
         <TeamRow
           name={awayTeam}
-          side="Visitante"
+          side={t("scorer.side.away")}
           score={state.score.away}
           batting={state.battingTeam === "away"}
         />
         <TeamRow
           name={homeTeam}
-          side="Local"
+          side={t("scorer.side.home")}
           score={state.score.home}
           batting={state.battingTeam === "home"}
         />
@@ -138,16 +135,20 @@ function LiveTab({
 
       <div className="grid grid-cols-3 divide-x divide-band-muted/40 border-b border-band-muted/40 bg-band text-band-ink">
         <div className="px-space-sm py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Entrada</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.inning")}
+          </p>
           <p className="mt-space-xs font-tabular-stats text-tabular-stats">
             {state.inning} · {half}
           </p>
         </div>
         <div className="px-space-sm py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Outs</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.outs")}
+          </p>
           <span
             className="mt-space-xs flex gap-space-xs"
-            aria-label={`${state.outs} outs`}
+            aria-label={t("format.outs.other", { count: state.outs })}
           >
             {Array.from({ length: 3 }, (_, index) => (
               <span
@@ -160,10 +161,15 @@ function LiveTab({
           </span>
         </div>
         <div className="px-space-sm py-space-sm">
-          <p className="font-label-caps text-label-caps uppercase text-band-muted">Cuenta</p>
+          <p className="font-label-caps text-label-caps uppercase text-band-muted">
+            {t("scorer.scoreboard.count")}
+          </p>
           <div
             className="mt-space-xs flex flex-wrap items-center gap-space-sm"
-            aria-label={`Cuenta ${state.count.balls} bolas, ${state.count.strikes} strikes`}
+            aria-label={t("scorer.scoreboard.countAria", {
+              balls: state.count.balls,
+              strikes: state.count.strikes,
+            })}
           >
             <span className="flex items-center gap-space-xs">
               <CountDots filled={state.count.balls} total={3} />
@@ -181,13 +187,17 @@ function LiveTab({
         <Bases first={state.bases.first} second={state.bases.second} third={state.bases.third} />
         <div className="grid min-w-0 gap-space-sm text-right">
           <div>
-            <p className="font-label-caps text-label-caps uppercase text-band-muted">Al bate</p>
+            <p className="font-label-caps text-label-caps uppercase text-band-muted">
+              {t("scorer.scoreboard.atBat")}
+            </p>
             <p className="truncate font-body text-body-md text-band-ink">
               {batter ?? "—"}
             </p>
           </div>
           <div>
-            <p className="font-label-caps text-label-caps uppercase text-band-muted">Pitcher</p>
+            <p className="font-label-caps text-label-caps uppercase text-band-muted">
+              {t("scorer.scoreboard.pitcher")}
+            </p>
             <p className="truncate font-body text-body-md text-band-ink">
               {pitcher ?? "—"}
             </p>
@@ -196,9 +206,11 @@ function LiveTab({
       </div>
 
       <div className="border-l-4 border-band bg-surface-low px-space-sm py-space-sm">
-        <p className="font-label-caps text-label-caps uppercase text-ink-muted">Última jugada</p>
+        <p className="font-label-caps text-label-caps uppercase text-ink-muted">
+          {t("scorer.preview.lastPlay")}
+        </p>
         <p className="mt-space-xs font-body text-body-md text-ink">
-          {describeLastPlay(events, names)}
+          {describeLastPlay(events, names, t)}
         </p>
       </div>
     </div>
@@ -220,6 +232,7 @@ function BreakdownTab({
   box: GameBoxScore | null;
   boxState: BoxState;
 }) {
+  const { t } = useI18n();
   const line = useMemo(() => deriveLinescore(events), [events]);
   const value = (runs: number | null): string => (runs === null ? "–" : String(runs));
   const stat = (team: "home" | "away", key: "hits" | "errors"): string => {
@@ -231,11 +244,11 @@ function BreakdownTab({
     <div>
       <div className="border-b border-line bg-surface-low px-space-sm py-space-sm">
         <p className="font-label-caps text-label-caps uppercase text-ink-muted">
-          Línea de anotación
+          {t("scorer.preview.lineScore")}
         </p>
         {!line.hasData ? (
           <p className="mt-space-xs font-body text-body-sm text-ink-muted">
-            Sin entradas cerradas todavía.
+            {t("scorer.preview.noInnings")}
           </p>
         ) : null}
       </div>
@@ -243,13 +256,12 @@ function BreakdownTab({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-center font-display text-tabular-stats">
           <caption className="sr-only">
-            Línea de anotación por entrada de {awayTeam} y {homeTeam}, con carreras, hits y
-            errores
+            {t("scorer.preview.caption", { away: awayTeam, home: homeTeam })}
           </caption>
           <thead>
             <tr className="border-b border-line-strong bg-table-head font-label-caps text-label-caps uppercase text-ink-muted">
               <th scope="col" className="px-2 py-1 text-left">
-                Club
+                {t("scorer.preview.club")}
               </th>
               {line.innings.map((inning) => (
                 <th key={inning.inning} scope="col" className="min-w-6 px-1 py-1">
@@ -310,7 +322,7 @@ function BreakdownTab({
 
       {boxState === "error" ? (
         <p className="border-t border-line px-space-sm py-space-sm font-body text-body-sm text-ink-muted">
-          H/E requieren conexión.
+          {t("scorer.preview.requiresConnection")}
         </p>
       ) : null}
     </div>
@@ -333,13 +345,18 @@ export function PublicPreview({
   pending,
   compactHeader = false,
 }: PublicPreviewProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("live");
   const [box, setBox] = useState<GameBoxScore | null>(null);
   const [boxState, setBoxState] = useState<BoxState>("idle");
   const online = useOnline();
   const status = previewStatus(state);
   const note =
-    pending > 0 ? "Vista previa local" : online ? "Igual que el visor" : "Sin conexión";
+    pending > 0
+      ? t("scorer.preview.localPreview")
+      : online
+        ? t("scorer.preview.sameAsViewer")
+        : t("scorer.preview.offline");
 
   useEffect(() => {
     if (tab !== "breakdown") return;
@@ -377,19 +394,19 @@ export function PublicPreview({
   return (
     <section
       className="border border-line-strong bg-raised"
-      aria-label="Vista pública del juego"
+      aria-label={t("scorer.preview.aria")}
     >
       <header className="space-y-space-xs border-b border-line px-space-sm py-space-sm">
         <div className="flex flex-wrap items-center justify-between gap-space-sm">
           {compactHeader ? null : (
             <p className="font-label-caps text-label-caps uppercase text-ink">
-              Vista pública
+              {t("scorer.preview.title")}
             </p>
           )}
           <span
             className={`ml-auto inline-flex items-center px-space-xs py-0.5 font-label-caps text-label-caps uppercase ${STATUS_TONE[status]}`}
           >
-            {STATUS_COPY[status]}
+            {statusLabel(status, t)}
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-space-sm">
@@ -407,12 +424,12 @@ export function PublicPreview({
             rel="noreferrer"
             className="inline-flex min-h-10 items-center border border-line-strong px-space-sm font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
           >
-            Abrir visor ↗
+            {t("scorer.preview.openViewer")}
           </a>
         </div>
       </header>
 
-      <div role="tablist" aria-label="Vista pública" className="grid grid-cols-2 border-b border-line">
+      <div role="tablist" aria-label={t("scorer.preview.title")} className="grid grid-cols-2 border-b border-line">
         <button
           type="button"
           role="tab"
@@ -420,7 +437,7 @@ export function PublicPreview({
           className={tabClass("live")}
           onClick={() => setTab("live")}
         >
-          En vivo
+          {t("scorer.preview.tab.live")}
         </button>
         <button
           type="button"
@@ -429,7 +446,7 @@ export function PublicPreview({
           className={tabClass("breakdown")}
           onClick={() => setTab("breakdown")}
         >
-          Desglose
+          {t("scorer.preview.tab.breakdown")}
         </button>
       </div>
 
@@ -462,15 +479,17 @@ export function PublicPreview({
  * disclosure, closed until the operator asks for it.
  */
 export function MobilePublicPreview(props: PublicPreviewProps) {
+  const { t } = useI18n();
+
   return (
     <details className="group xl:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between border border-line-strong bg-raised px-space-sm font-label-caps text-label-caps uppercase text-ink [&::-webkit-details-marker]:hidden">
-        <span>Vista pública</span>
+        <span>{t("scorer.preview.title")}</span>
         <span className="font-body text-body-sm normal-case text-ink-muted group-open:hidden">
-          Mostrar
+          {t("scorer.preview.show")}
         </span>
         <span className="hidden font-body text-body-sm normal-case text-ink-muted group-open:inline">
-          Ocultar
+          {t("scorer.preview.hide")}
         </span>
       </summary>
       <div className="mt-space-sm">

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { useAuth } from "@/components/scorer/auth-provider";
 import { GameCard } from "@/components/scorer/game-card";
 import { LoginCard } from "@/components/scorer/login-card";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
 import {
   ApiError,
+  apiErrorLabel,
   getGameState,
   listCompetitions,
   listGames,
@@ -24,12 +26,19 @@ import {
 } from "@/lib/scorer/api";
 import {
   localGameStatus,
+  localGameStatusLabel,
   remoteGameStatus,
+  remoteGameStatusLabel,
   type LocalGameStatus,
   type RemoteGameStatus,
 } from "@/lib/scorer/game-status";
+import { APP_TIME_ZONE, LOCALE_TAG } from "@/lib/i18n/config";
 import { localStore } from "@/lib/scorer/store";
-import { exportLocalBundle, importLocalBundle } from "@/lib/scorer/transfer";
+import {
+  exportLocalBundle,
+  importLocalBundle,
+  INVALID_BUNDLE,
+} from "@/lib/scorer/transfer";
 import type { LocalGame } from "@/lib/scorer/types";
 
 interface LocalRow {
@@ -42,24 +51,27 @@ interface RemoteRow {
   status: RemoteGameStatus;
 }
 
-function formatSchedule(value: string | null): string | null {
+function formatSchedule(value: string | null, localeTag: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(localeTag, {
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   }).format(date);
 }
 
-function leagueMeta(game: LeagueGame): string | null {
-  return [game.venue, formatSchedule(game.scheduledStart)].filter(Boolean).join(" · ") || null;
+function leagueMeta(game: LeagueGame, localeTag: string): string | null {
+  return [game.venue, formatSchedule(game.scheduledStart, localeTag)].filter(Boolean).join(" · ") || null;
 }
 
 export default function Home() {
+  const { locale, t } = useI18n();
+  const localeTag = LOCALE_TAG[locale];
   const { user, memberships, loading: authLoading } = useAuth();
 
   const [localGames, setLocalGames] = useState<LocalRow[]>([]);
@@ -108,12 +120,12 @@ export default function Home() {
       setLocalGames(rows);
     } catch {
       if (mounted.current) {
-        setLocalError("No pudimos abrir los juegos de este dispositivo.");
+        setLocalError(t("scorer.home.local.error"));
       }
     } finally {
       if (mounted.current) setLoadingLocal(false);
     }
-  }, []);
+  }, [t]);
 
   const loadRemote = useCallback(async () => {
     setLoadingRemote(true);
@@ -128,26 +140,22 @@ export default function Home() {
           } catch {
             // The list is still useful when the state endpoint fails; the
             // card falls back to the last sequence number it already has.
-            return { game, status: game.lastSeq > 0 ? "En curso" : "Programado" };
+            return { game, status: game.lastSeq > 0 ? "live" : "scheduled" };
           }
         }),
       );
       if (!mounted.current) return;
       // Only scheduled games can be prepared: preparing imports the record but
       // not the event log, so a live or final game would restart from empty.
-      setRemoteGames(rows.filter((row) => row.status === "Programado"));
+      setRemoteGames(rows.filter((row) => row.status === "scheduled"));
     } catch (error) {
       if (!mounted.current) return;
       setRemoteGames([]);
-      setRemoteError(
-        error instanceof ApiError
-          ? error.message
-          : "No pudimos cargar los juegos de la liga.",
-      );
+      setRemoteError(apiErrorLabel(error, t) ?? t("scorer.home.server.error"));
     } finally {
       if (mounted.current) setLoadingRemote(false);
     }
-  }, []);
+  }, [t]);
 
   const loadLeague = useCallback(async () => {
     if (!user) {
@@ -174,7 +182,7 @@ export default function Home() {
         setLeagueSeason(null);
         setLeagueGames([]);
         setLeagueTeams([]);
-        setLeagueNotice("La liga no tiene temporadas.");
+        setLeagueNotice(t("scorer.home.league.noSeasons"));
         return;
       }
 
@@ -199,23 +207,19 @@ export default function Home() {
         visible.length > 0
           ? null
           : scheduled.length > 0
-            ? "No tienes juegos programados en esta temporada."
-            : "La liga no tiene juegos programados.",
+            ? t("scorer.home.league.noMyGames")
+            : t("scorer.home.league.noneScheduled"),
       );
     } catch (error) {
       if (!mounted.current) return;
       setLeagueGames([]);
       setLeagueTeams([]);
       setLeagueSeason(null);
-      setLeagueError(
-        error instanceof ApiError
-          ? error.message
-          : "No pudimos cargar los juegos de tu equipo.",
-      );
+      setLeagueError(apiErrorLabel(error, t) ?? t("scorer.home.league.error"));
     } finally {
       if (mounted.current) setLoadingLeague(false);
     }
-  }, [user, memberships]);
+  }, [memberships, t, user]);
 
   useEffect(() => {
     void loadLocal();
@@ -243,12 +247,15 @@ export default function Home() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setTransferNotice(
-        bundle.games.length === 1
-          ? "Exportado 1 juego local."
-          : `Exportados ${bundle.games.length} juegos locales.`,
+        t(
+          bundle.games.length === 1
+            ? "scorer.home.transfer.exported.one"
+            : "scorer.home.transfer.exported.other",
+          { count: bundle.games.length },
+        ),
       );
     } catch {
-      setTransferError("No pudimos exportar las partidas locales de este dispositivo.");
+      setTransferError(t("scorer.home.transfer.errorExport"));
     }
   }
 
@@ -261,22 +268,38 @@ export default function Home() {
       try {
         parsed = JSON.parse(await file.text());
       } catch {
-        throw new Error("El archivo no es un paquete de partidas locales válido.");
+        throw new Error(INVALID_BUNDLE);
       }
 
       const summary = await importLocalBundle(parsed);
+      const gamesWord = t(
+        summary.games === 1
+          ? "scorer.home.transfer.games.one"
+          : "scorer.home.transfer.games.other",
+      );
+      const eventsWord = t(
+        summary.events === 1
+          ? "scorer.home.transfer.events.one"
+          : "scorer.home.transfer.events.other",
+      );
       setTransferNotice(
-        `Importados: ${summary.games} ${
-          summary.games === 1 ? "juego" : "juegos"
-        }, ${summary.events} ${summary.events === 1 ? "jugada" : "jugadas"}. ` +
-          `Omitidos: ${summary.skipped}.`,
+        t("scorer.home.transfer.imported", {
+          games: summary.games,
+          gamesWord,
+          events: summary.events,
+          eventsWord,
+          skipped: summary.skipped,
+        }),
       );
       await loadLocal();
     } catch (error) {
+      const message = error instanceof Error ? error.message.trim() : "";
       setTransferError(
-        error instanceof Error && error.message.trim() !== ""
-          ? error.message
-          : "No pudimos importar el archivo.",
+        message === INVALID_BUNDLE
+          ? t("scorer.home.transfer.invalidFile")
+          : message !== ""
+            ? message
+            : t("scorer.home.transfer.errorImport"),
       );
     } finally {
       if (mounted.current) setImporting(false);
@@ -292,7 +315,7 @@ export default function Home() {
       if (!existing) await store.putGame(toLocalGame(game));
       window.location.assign(`/score/${game.id}`);
     } catch {
-      setRemoteError("No pudimos preparar ese juego en este dispositivo.");
+      setRemoteError(t("scorer.home.prepareError"));
       setPreparing(null);
     }
   }
@@ -311,11 +334,7 @@ export default function Home() {
       await store.putGame(merged);
       window.location.assign(`/score/${game.id}`);
     } catch (error) {
-      setLeagueError(
-        error instanceof ApiError
-          ? error.message
-          : "No pudimos preparar ese juego en este dispositivo.",
-      );
+      setLeagueError(apiErrorLabel(error, t) ?? t("scorer.home.prepareError"));
       setPreparing(null);
     }
   }
@@ -330,14 +349,14 @@ export default function Home() {
 
   return (
     <ScorerShell
-      title="OLB Scorer"
-      subtitle="Anotación offline · Liga Metropolitana"
+      title={t("scorer.home.title")}
+      subtitle={t("scorer.home.subtitle")}
       actions={
         <Link
           href="/score/new"
           className="inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band"
         >
-          Nuevo juego
+          {t("scorer.home.newGame")}
         </Link>
       }
     >
@@ -350,16 +369,16 @@ export default function Home() {
               id="local-heading"
               className="font-display text-headline-sm text-ink"
             >
-              Tus juegos
+              {t("scorer.home.local.title")}
             </h2>
             <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              Este dispositivo
+              {t("scorer.home.local.badge")}
             </span>
           </div>
 
           {loadingLocal ? (
             <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-              Leyendo el registro local…
+              {t("scorer.home.local.loading")}
             </p>
           ) : localError ? (
             <div className="border border-line-strong bg-raised px-space-md py-space-md">
@@ -369,12 +388,12 @@ export default function Home() {
                 onClick={() => void loadLocal()}
                 className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
               >
-                Reintentar
+                {t("common.retry")}
               </button>
             </div>
           ) : localGames.length === 0 ? (
             <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-              Todavía no hay juegos en este dispositivo.
+              {t("scorer.home.local.empty")}
             </p>
           ) : (
             <ul className="space-y-space-sm">
@@ -383,8 +402,8 @@ export default function Home() {
                   <GameCard
                     awayTeam={game.awayTeam}
                     homeTeam={game.homeTeam}
-                    status={status}
-                    meta={formatSchedule(game.scheduledStart)}
+                    status={localGameStatusLabel(status, t)}
+                    meta={formatSchedule(game.scheduledStart, localeTag)}
                     href={`/score/${game.id}`}
                   />
                 </li>
@@ -399,17 +418,16 @@ export default function Home() {
               id="transfer-heading"
               className="font-display text-headline-sm text-ink"
             >
-              Migrar partidas locales
+              {t("scorer.home.transfer.title")}
             </h2>
             <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              Archivo
+              {t("scorer.home.transfer.badge")}
             </span>
           </div>
 
           <div className="border border-line bg-raised px-space-md py-space-md">
             <p className="font-body text-body-md text-ink-muted">
-              Si vienes del scorer anterior, exporta allá e importa el archivo aquí.
-              Este navegador no puede leer el otro origen automáticamente.
+              {t("scorer.home.transfer.intro")}
             </p>
 
             <div className="mt-space-md flex flex-col gap-space-sm sm:flex-row sm:flex-wrap">
@@ -418,10 +436,10 @@ export default function Home() {
                 onClick={() => void exportGames()}
                 className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent sm:w-auto"
               >
-                Exportar partidas locales
+                {t("scorer.home.transfer.export")}
               </button>
               <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent sm:w-auto">
-                {importing ? "Importando…" : "Importar archivo"}
+                {importing ? t("scorer.home.transfer.importing") : t("scorer.home.transfer.import")}
                 <input
                   ref={importInput}
                   type="file"
@@ -462,18 +480,27 @@ export default function Home() {
                 id="scheduled-league-heading"
                 className="font-display text-headline-sm text-ink"
               >
-                Liga
+                {t("scorer.home.league.title")}
               </h2>
               <span className="font-label-caps text-label-caps uppercase text-ink-muted">
                 {leagueSeason
-                  ? `${leagueSeason.name}${leagueTeams.length > 0 ? ` · ${leagueTeams.length} equipos` : ""}`
-                  : "Temporada"}
+                  ? `${leagueSeason.name}${
+                      leagueTeams.length > 0
+                        ? ` · ${t(
+                            leagueTeams.length === 1
+                              ? "scorer.home.league.teams.one"
+                              : "scorer.home.league.teams.other",
+                            { count: leagueTeams.length },
+                          )}`
+                        : ""
+                    }`
+                  : t("scorer.home.league.season")}
               </span>
             </div>
 
             {loadingLeague ? (
               <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-                Consultando los juegos de tu equipo…
+                {t("scorer.home.league.loading")}
               </p>
             ) : leagueError ? (
               <div className="border border-line-strong bg-raised px-space-md py-space-md">
@@ -483,7 +510,7 @@ export default function Home() {
                   onClick={() => void loadLeague()}
                   className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
                 >
-                  Reintentar
+                  {t("common.retry")}
                 </button>
               </div>
             ) : leagueNotice ? (
@@ -497,8 +524,11 @@ export default function Home() {
                     <GameCard
                       awayTeam={game.awayTeam}
                       homeTeam={game.homeTeam}
-                      status={remoteGameStatus({ status: game.status })}
-                      meta={leagueMeta(game)}
+                      status={remoteGameStatusLabel(
+                        remoteGameStatus({ status: game.status }),
+                        t,
+                      )}
+                      meta={leagueMeta(game, localeTag)}
                       href={`/score/${game.id}`}
                       action={
                         <button
@@ -507,7 +537,9 @@ export default function Home() {
                           onClick={() => void prepareLeague(game)}
                           className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-60"
                         >
-                          {preparing === game.id ? "Preparando…" : "Preparar"}
+                          {preparing === game.id
+                            ? t("scorer.home.preparing")
+                            : t("scorer.home.prepare")}
                         </button>
                       }
                     />
@@ -523,36 +555,36 @@ export default function Home() {
             <div className="mb-space-sm flex items-end justify-between gap-space-md">
               <h2
                 id="league-heading"
-              className="font-display text-headline-sm text-ink"
-            >
-              Juegos del servidor
-            </h2>
-            <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              Servidor
-            </span>
-          </div>
+                className="font-display text-headline-sm text-ink"
+              >
+                {t("scorer.home.server.title")}
+              </h2>
+              <span className="font-label-caps text-label-caps uppercase text-ink-muted">
+                {t("scorer.home.server.badge")}
+              </span>
+            </div>
 
           {loadingRemote ? (
             <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-              Consultando la liga…
+              {t("scorer.home.server.loading")}
             </p>
           ) : remoteError ? (
             <div className="border border-line-strong bg-raised px-space-md py-space-md">
               <p className="font-body text-body-md text-ink">{remoteError}</p>
               <p className="mt-space-xs font-body text-body-sm text-ink-muted">
-                Tus juegos locales siguen disponibles sin conexión.
+                {t("scorer.home.server.localStillAvailable")}
               </p>
               <button
                 type="button"
                 onClick={() => void loadRemote()}
                 className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
               >
-                Reintentar
+                {t("common.retry")}
               </button>
             </div>
           ) : remoteGames.length === 0 ? (
             <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-              La liga no tiene juegos programados.
+              {t("scorer.home.server.empty")}
             </p>
           ) : (
             <ul className="space-y-space-sm">
@@ -561,8 +593,8 @@ export default function Home() {
                   <GameCard
                     awayTeam={game.awayTeam}
                     homeTeam={game.homeTeam}
-                    status={status}
-                    meta={formatSchedule(game.scheduledStart)}
+                    status={remoteGameStatusLabel(status, t)}
+                    meta={formatSchedule(game.scheduledStart, localeTag)}
                     href={`/score/${game.id}`}
                     action={
                       <button
@@ -571,7 +603,9 @@ export default function Home() {
                         onClick={() => void prepare(game)}
                         className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-60"
                       >
-                        {preparing === game.id ? "Preparando…" : "Preparar"}
+                        {preparing === game.id
+                          ? t("scorer.home.preparing")
+                          : t("scorer.home.prepare")}
                       </button>
                     }
                   />
@@ -589,7 +623,7 @@ export default function Home() {
         !localError &&
         !remoteError ? (
           <p className="border border-line bg-surface-low px-space-md py-space-md font-body text-body-md text-ink-muted">
-            No hay juegos todavía. Crea uno para empezar a anotar.
+            {t("scorer.home.empty")}
           </p>
         ) : null}
       </div>

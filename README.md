@@ -12,7 +12,7 @@ is synthetic until `olb-vision` ships calibrated tracks.
 | Route | What you get |
 | --- | --- |
 | `/` | League portal: official ticker, four score cards, featured game with linescore and telemetry rail, competition slate, day ledger and the patrimony band. Every value comes from `olb-api`; missing domains stay empty. |
-| `/games/[id]` | Scoreboard, count, bases, event log and pitch viewer, polled every 3 s |
+| `/games/[id]` | Scoreboard, count, bases, event log and pitch viewer, streamed over SSE with a 3 s polling fallback |
 | `/stats` | Standings and season leaders folded from full games |
 | `/admin` | Scoped catalog, roster, transfer and user administration |
 | `/setup` | One-time bootstrap for a deployment without users |
@@ -38,6 +38,20 @@ light shell; the score routes keep the dark shell. Semantic tokens live in
 `src/theme/tokens.css`, with league overrides in
 `src/theme/leagues/metropolitana.css`. Components use `bg-surface`, `text-ink`,
 `border-line` and `font-display`; no raw hex values live in components.
+
+## Languages
+
+The UI defaults to Spanish and offers English through the header language
+selector. `olb_locale` (`es` or `en`) is a cookie, so route names and scorer
+links stay locale-neutral. Server components use `getI18n()`; client components
+use `useI18n()`. Copy lives in `src/lib/i18n/messages/` (`common`, `portal`,
+`scorer`, `admin`).
+
+Every user-facing string must exist in both catalogs. `test/i18n-core.test.ts`
+checks key parity, empty values and interpolation placeholders;
+`test/i18n-usage.test.ts` checks literal `t("...")` calls against the catalogs.
+The cookie approach and its SEO trade-off are documented in
+[ADR 0012](https://github.com/beny0102/olb/blob/main/docs/adr/0012-i18n-cookie-catalog.md).
 
 ## Design system
 
@@ -84,8 +98,8 @@ curl -s -X POST http://localhost:3001/games \
 
 | Variable | Used by | Default | Purpose |
 | --- | --- | --- | --- |
-| `API_URL` | server components | `http://localhost:3000` | API base URL inside the network |
-| `NEXT_PUBLIC_API_URL` | browser polling | `http://localhost:3000` | Public API base URL |
+| `API_URL` | server components | `http://localhost:3001` | API base URL inside the network |
+| `NEXT_PUBLIC_API_URL` | browser requests | `http://localhost:3001` | Public API base URL |
 
 In Docker, `API_URL` points at the service name; `NEXT_PUBLIC_API_URL` must be
 reachable from the browser.

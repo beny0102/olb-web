@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { SCORE_CACHE_NAME, SCORE_SW_EVENT } from "@/lib/score";
 
 type SwStatus = "pending" | "offline-ready" | "active" | "unsupported" | "error";
 
-const LABELS: Record<SwStatus, string> = {
-  pending: "Service worker pendiente",
-  "offline-ready": "Offline listo",
-  active: "Service worker activo",
-  unsupported: "Sin soporte de service worker",
-  error: "Error de service worker",
+const LABEL_KEYS: Record<SwStatus, string> = {
+  pending: "scorer.sw.pending",
+  "offline-ready": "scorer.sw.offlineReady",
+  active: "scorer.sw.active",
+  unsupported: "scorer.sw.unsupported",
+  error: "scorer.sw.error",
 };
 
 const TONES: Record<SwStatus, string> = {
@@ -22,6 +23,7 @@ const TONES: Record<SwStatus, string> = {
 };
 
 export function ScoreSwStatus() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<SwStatus>("pending");
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export function ScoreSwStatus() {
       className={`inline-flex items-center gap-2 border px-2 py-1 font-label-caps text-label-caps uppercase ${TONES[status]}`}
     >
       <span className={`size-1.5 ${status === "offline-ready" ? "bg-gold" : status === "error" ? "bg-accent" : "bg-ink-muted"}`} />
-      {LABELS[status]}
+      {t(LABEL_KEYS[status])}
     </p>
   );
 }

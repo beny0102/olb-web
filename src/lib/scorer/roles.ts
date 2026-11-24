@@ -1,4 +1,6 @@
+import type { Translate } from "@/lib/i18n/types";
 import type { Membership, Role } from "./auth";
+import { localized } from "./messages";
 
 /** Roles the API accepts as authors of scoring events. */
 export const SCORING_ROLES = [
@@ -38,9 +40,13 @@ export function hasScoringRole(memberships: readonly Membership[]): boolean {
   return memberships.some((membership) => isScoringRole(membership.role));
 }
 
-/** The Spanish label for a role, shared with the session badge. */
-export function roleLabel(role: Role | null | undefined): string {
-  return role ? ROLE_LABELS[role] : "Sin membresía";
+/** The label for a role, shared with the session badge. */
+export function roleLabel(
+  role: Role | null | undefined,
+  t?: Translate,
+): string {
+  if (!role) return localized(t, "scorer.role.none", "Sin membresía");
+  return localized(t, `scorer.role.${role}`, ROLE_LABELS[role]);
 }
 
 /** The membership that best represents the user's role on screen. */

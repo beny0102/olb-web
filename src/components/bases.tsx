@@ -1,6 +1,10 @@
+"use client";
+
+import { useI18n } from "@/components/i18n-provider";
 import type { GameState } from "@/lib/types";
 
 export function BasesDiamond({ bases }: { bases: GameState["bases"] }) {
+  const { t } = useI18n();
   const occupied = {
     first: Boolean(bases.first),
     second: Boolean(bases.second),
@@ -11,7 +15,7 @@ export function BasesDiamond({ bases }: { bases: GameState["bases"] }) {
     on ? "fill-gold stroke-gold" : "fill-transparent stroke-band-ink/40";
 
   return (
-    <svg viewBox="0 0 100 100" className="size-24" role="img" aria-label="Bases ocupadas">
+    <svg viewBox="0 0 100 100" className="size-24" role="img" aria-label={t("portal.bases.label")}>
       <path
         d="M50 90 L90 50 L50 10 L10 50 Z"
         className="fill-none stroke-band-ink/30"
@@ -24,22 +28,23 @@ export function BasesDiamond({ bases }: { bases: GameState["bases"] }) {
       <rect x="7" y="41" width="12" height="12" transform="rotate(45 13 47)" className={baseClass(occupied.third)} strokeWidth="2" />
       <title>
         {[
-          occupied.first ? "primera" : null,
-          occupied.second ? "segunda" : null,
-          occupied.third ? "tercera" : null,
+          occupied.first ? t("portal.bases.first") : null,
+          occupied.second ? t("portal.bases.second") : null,
+          occupied.third ? t("portal.bases.third") : null,
         ]
           .filter(Boolean)
-          .join(", ") || "bases vacías"}
+          .join(", ") || t("portal.bases.empty")}
       </title>
     </svg>
   );
 }
 
 export function CountIndicator({ count, outs }: { count: GameState["count"]; outs: number }) {
+  const { t } = useI18n();
   const dots = (total: number, filled: number, color: string, label: string) => (
     <div className="flex items-center gap-2">
       <span className="w-12 font-label-caps text-label-caps uppercase text-band-muted">{label}</span>
-      <span className="flex gap-1.5" aria-label={`${filled} de ${total}`}>
+      <span className="flex gap-1.5" aria-label={t("portal.bases.filled", { filled, total })}>
         {Array.from({ length: total }, (_, index) => (
           <span
             key={index}
@@ -52,9 +57,9 @@ export function CountIndicator({ count, outs }: { count: GameState["count"]; out
 
   return (
     <div className="flex flex-col gap-2">
-      {dots(3, count.balls, "border-gold bg-gold", "Bolas")}
-      {dots(2, count.strikes, "border-accent bg-accent", "Strikes")}
-      {dots(2, outs, "border-band-ink bg-band-ink", "Outs")}
+      {dots(3, count.balls, "border-gold bg-gold", t("portal.bases.balls"))}
+      {dots(2, count.strikes, "border-accent bg-accent", t("portal.bases.strikes"))}
+      {dots(2, outs, "border-band-ink bg-band-ink", t("portal.bases.outs"))}
     </div>
   );
 }

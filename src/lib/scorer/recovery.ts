@@ -1,10 +1,12 @@
 import type { Event } from "@olb/contract/types";
+import type { Translate } from "@/lib/i18n/types";
 import {
   ApiError,
   listGameEvents,
   prepareLeagueGame,
 } from "./api";
 import type { GameStore } from "./db";
+import { localized } from "./messages";
 import { localStore } from "./store";
 import type { Lineup, LocalGame, TeamSide } from "./types";
 
@@ -14,11 +16,15 @@ export interface RecoveryResult {
   imported: number;
 }
 
-function recoveryError(caught: unknown): ApiError {
-  // ApiError messages are already Spanish; anything else is an unexpected
-  // failure and gets a readable message instead of leaking an English one.
+function recoveryError(caught: unknown, t?: Translate): ApiError {
+  // API failures already carry a code the UI can translate; anything else is an
+  // unexpected failure and gets a readable message instead of leaking English.
   if (caught instanceof ApiError) return caught;
-  return new ApiError(0, "No pudimos recuperar el juego del servidor.");
+  return new ApiError(
+    0,
+    localized(t, "scorer.recovery.error", "No pudimos recuperar el juego del servidor."),
+    "network",
+  );
 }
 
 /**
@@ -29,6 +35,7 @@ function recoveryError(caught: unknown): ApiError {
 function lineupsFromEvents(
   events: readonly Event[],
   game: LocalGame,
+  t?: Translate,
 ): { home: Lineup | null; away: Lineup | null } {
   let home: Lineup | null = null;
   let away: Lineup | null = null;
@@ -39,7 +46,9 @@ function lineupsFromEvents(
     const roster = game.rosters?.[side] ?? [];
     const players = event.payload.battingOrder.map((entry, index) => ({
       id: entry.player,
-      name: roster.find((player) => player.id === entry.player)?.name ?? "Jugador",
+      name:
+        roster.find((player) => player.id === entry.player)?.name ??
+        localized(t, "scorer.player.placeholder", "Jugador"),
       position: entry.position,
       battingSlot: index + 1,
     }));
@@ -68,6 +77,7 @@ function lineupsFromEvents(
 export async function recoverGame(
   gameId: string,
   store: GameStore = localStore(),
+  t?: Translate,
 ): Promise<RecoveryResult> {
   const local = await store.getGame(gameId);
 
@@ -80,7 +90,7 @@ export async function recoverGame(
   try {
     prepared = await prepareLeagueGame(gameId);
   } catch (caught) {
-    throw recoveryError(caught);
+    throw recoveryError(caught, t);
   }
 
   let game: LocalGame = local
@@ -92,13 +102,13 @@ export async function recoverGame(
   try {
     remote = await listGameEvents(gameId, 0);
   } catch (caught) {
-    throw recoveryError(caught);
+    throw recoveryError(caught, t);
   }
 
   const imported = await store.importSyncedEvents(gameId, remote);
 
   const stored = (await store.listEvents(gameId)).map((entry) => entry.event);
-  const rebuilt = lineupsFromEvents(stored, game);
+  const rebuilt = lineupsFromEvents(stored, game, t);
   const lineups = {
     home: game.lineups.home ?? rebuilt.home,
     away: game.lineups.away ?? rebuilt.away,

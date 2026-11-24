@@ -1,4 +1,6 @@
+import type { Translate } from "@/lib/i18n/types";
 import { validateLineup } from "./lineup";
+import { localized } from "./messages";
 import type { RulesProfile } from "./rules";
 import type { Lineup, LocalGame, RosterPlayer, TeamSide } from "./types";
 
@@ -26,12 +28,18 @@ function eligiblePlayers(roster: readonly RosterPlayer[] | undefined): RosterPla
  */
 export function rosterStartErrors(
   game: Pick<LocalGame, "homeTeam" | "awayTeam" | "rosters">,
+  t?: Translate,
 ): string[] {
   const errors: string[] = [];
   for (const side of ["away", "home"] as const) {
     if (eligiblePlayers(game.rosters?.[side]).length < 9) {
       errors.push(
-        `Falta la plantilla de ${teamName(game, side)}; prepara el juego desde el calendario.`,
+        localized(
+          t,
+          "scorer.start.missingRoster",
+          `Falta la plantilla de ${teamName(game, side)}; prepara el juego desde el calendario.`,
+          { team: teamName(game, side) },
+        ),
       );
     }
   }
@@ -46,17 +54,27 @@ export function lineupStartErrors(
   lineup: Lineup | null,
   team: string,
   rules: RulesProfile,
+  t?: Translate,
 ): string[] {
   if (!lineup || lineup.players.length === 0) {
-    return [`Falta la alineación de ${team}.`];
+    return [
+      localized(t, "scorer.start.missingLineup", `Falta la alineación de ${team}.`, {
+        team,
+      }),
+    ];
   }
 
-  const errors = validateLineup(lineup, rules);
+  const errors = validateLineup(lineup, rules, t);
   if (
     lineup.players.some((player) => PLACEHOLDER_NAME.test(player.name.trim()))
   ) {
     errors.push(
-      `La alineación de ${team} todavía tiene nombres de relleno («Jugador N»).`,
+      localized(
+        t,
+        "scorer.start.placeholderNames",
+        `La alineación de ${team} todavía tiene nombres de relleno («Jugador N»).`,
+        { team },
+      ),
     );
   }
   return errors;
@@ -67,11 +85,12 @@ export function canStartGame(
   game: Pick<LocalGame, "homeTeam" | "awayTeam" | "rosters">,
   lineups: { home: Lineup | null; away: Lineup | null },
   rules: RulesProfile,
+  t?: Translate,
 ): StartCheck {
   const errors = [
-    ...rosterStartErrors(game),
-    ...lineupStartErrors(lineups.away, game.awayTeam, rules),
-    ...lineupStartErrors(lineups.home, game.homeTeam, rules),
+    ...rosterStartErrors(game, t),
+    ...lineupStartErrors(lineups.away, game.awayTeam, rules, t),
+    ...lineupStartErrors(lineups.home, game.homeTeam, rules, t),
   ];
   return { ok: errors.length === 0, errors };
 }

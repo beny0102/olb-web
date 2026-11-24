@@ -1,7 +1,10 @@
 "use client";
 
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import {
+  adminErrorMessage,
+  catalogDeleteErrorMessage,
   competitionUpdatePayload,
   playerDeleteNeedsForce,
   playerUpdatePayload,
@@ -34,10 +37,11 @@ import {
   parseRosterCsv,
   rosterCsvPayload,
   rosterImportErrorMessage,
-  ROSTER_ACTION_LABELS,
+  rosterActionLabel,
   type RosterImportResult,
   type RosterCsvParseResult,
 } from "@/lib/admin-transfer";
+import type { Translate } from "@/lib/i18n";
 import type {
   LeagueCompetition,
   LeagueRosterEntry,
@@ -57,8 +61,19 @@ const SMALL_DANGER =
 const CELL = "border-b border-line px-2 py-2 align-top font-body text-body-sm text-ink";
 const HEAD = "border-b border-line-strong px-2 py-2 text-left font-label-caps text-label-caps uppercase text-ink-muted";
 
-function errorText(error: unknown): string {
-  return error instanceof AdminApiError ? error.message : "Error inesperado. Inténtalo de nuevo.";
+function errorText(error: unknown, t: Translate): string {
+  return error instanceof AdminApiError
+    ? adminErrorMessage(error.status, t)
+    : t("admin.error.unexpected");
+}
+
+function deleteErrorText(error: unknown, t: Translate): string {
+  if (error instanceof AdminApiError) {
+    return error.status === 409
+      ? catalogDeleteErrorMessage(error.detail, t)
+      : adminErrorMessage(error.status, t);
+  }
+  return t("admin.error.unexpected");
 }
 
 function formatDate(value: string | null): string {
@@ -106,7 +121,7 @@ function Editor({
   onCancel,
   pending,
   children,
-  submitLabel = "Guardar cambios",
+  submitLabel,
 }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onCancel: () => void;
@@ -114,15 +129,18 @@ function Editor({
   children: ReactNode;
   submitLabel?: string;
 }) {
+  const { t } = useI18n();
   return (
     <form onSubmit={onSubmit} className="space-y-3 py-2">
       {children}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={pending} className={SMALL_BUTTON}>
-          {pending ? "Guardando…" : submitLabel}
+          {pending
+            ? t("admin.common.saving")
+            : submitLabel ?? t("admin.common.saveChanges")}
         </button>
         <button type="button" disabled={pending} className={SMALL_BUTTON} onClick={onCancel}>
-          Descartar
+          {t("admin.common.discard")}
         </button>
       </div>
     </form>
@@ -142,15 +160,16 @@ function Confirm({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div role="alert" className="border-l-4 border-accent bg-accent-soft px-3 py-2">
       <p className="font-body text-body-sm text-ink">{text}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" disabled={pending} className={SMALL_DANGER} onClick={onConfirm}>
-          {pending ? "Borrando…" : label}
+          {pending ? t("admin.common.deleting") : label}
         </button>
         <button type="button" disabled={pending} className={SMALL_BUTTON} onClick={onCancel}>
-          No
+          {t("admin.common.no")}
         </button>
       </div>
     </div>
@@ -217,6 +236,7 @@ export function SeasonCatalog({
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
+  const { t } = useI18n();
 
   function beginEdit(season: LeagueSeason) {
     setMessage(null);
@@ -240,10 +260,10 @@ export function SeasonCatalog({
         seasonUpdatePayload({ name, year, status, startsOn, endsOn }),
       );
       setEditingId(null);
-      setMessage({ kind: "ok", text: `Temporada ${updated.year} actualizada.` });
+      setMessage({ kind: "ok", text: t("admin.catalog.seasons.updated", { year: updated.year }) });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -255,11 +275,11 @@ export function SeasonCatalog({
     try {
       await deleteSeason(token, season.id);
       setConfirmingId(null);
-      setMessage({ kind: "ok", text: `Temporada ${season.year} eliminada.` });
+      setMessage({ kind: "ok", text: t("admin.catalog.seasons.deleted", { year: season.year }) });
       await onChanged();
     } catch (error) {
       setConfirmingId(null);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: deleteErrorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -268,23 +288,23 @@ export function SeasonCatalog({
   return (
     <CatalogCard
       testId="list-seasons"
-      title="Temporadas"
-      description="Edita o borra temporadas. Solo se borra una temporada vacía."
+      title={t("admin.catalog.seasons.title")}
+      description={t("admin.catalog.seasons.description")}
       message={message}
     >
       {seasons.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay temporadas. Crea la primera arriba.
+          {t("admin.catalog.seasons.empty")}
         </p>
       ) : (
         <TableWrap>
           <thead>
             <tr>
-              <th className={HEAD}>Nombre</th>
-              <th className={HEAD}>Año</th>
-              <th className={HEAD}>Estado</th>
-              <th className={HEAD}>Fechas</th>
-              <th className={HEAD}>Acciones</th>
+              <th className={HEAD}>{t("admin.common.name")}</th>
+              <th className={HEAD}>{t("admin.common.year")}</th>
+              <th className={HEAD}>{t("admin.catalog.seasons.status")}</th>
+              <th className={HEAD}>{t("admin.catalog.seasons.dates")}</th>
+              <th className={HEAD}>{t("admin.common.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -293,7 +313,11 @@ export function SeasonCatalog({
                 <tr>
                   <td className={CELL}>{season.name}</td>
                   <td className={CELL}>{season.year}</td>
-                  <td className={CELL}>{season.status === "active" ? "Activa" : "Archivada"}</td>
+                  <td className={CELL}>
+                    {season.status === "active"
+                      ? t("admin.season.status.active")
+                      : t("admin.season.status.archived")}
+                  </td>
                   <td className={CELL}>
                     {formatDate(season.startsOn)} — {formatDate(season.endsOn)}
                   </td>
@@ -304,7 +328,7 @@ export function SeasonCatalog({
                         className={SMALL_BUTTON}
                         onClick={() => beginEdit(season)}
                       >
-                        Editar
+                        {t("admin.common.edit")}
                       </button>
                       <button
                         type="button"
@@ -315,7 +339,7 @@ export function SeasonCatalog({
                           setConfirmingId(season.id);
                         }}
                       >
-                        Borrar
+                        {t("admin.common.delete")}
                       </button>
                     </div>
                   </td>
@@ -329,7 +353,7 @@ export function SeasonCatalog({
                         onSubmit={(event) => handleSave(event, season)}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="Nombre" htmlFor={`season-${season.id}-name`}>
+                          <Field label={t("admin.common.name")} htmlFor={`season-${season.id}-name`}>
                             <input
                               id={`season-${season.id}-name`}
                               required
@@ -339,7 +363,7 @@ export function SeasonCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Año" htmlFor={`season-${season.id}-year`}>
+                          <Field label={t("admin.common.year")} htmlFor={`season-${season.id}-year`}>
                             <input
                               id={`season-${season.id}-year`}
                               type="number"
@@ -351,7 +375,7 @@ export function SeasonCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Estado" htmlFor={`season-${season.id}-status`}>
+                          <Field label={t("admin.common.status")} htmlFor={`season-${season.id}-status`}>
                             <select
                               id={`season-${season.id}-status`}
                               value={status}
@@ -360,12 +384,12 @@ export function SeasonCatalog({
                               }
                               className={INPUT}
                             >
-                              <option value="active">Activa</option>
-                              <option value="archived">Archivada</option>
+                              <option value="active">{t("admin.season.status.active")}</option>
+                              <option value="archived">{t("admin.season.status.archived")}</option>
                             </select>
                           </Field>
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Field label="Inicio" htmlFor={`season-${season.id}-start`}>
+                            <Field label={t("admin.catalog.seasons.start")} htmlFor={`season-${season.id}-start`}>
                               <input
                                 id={`season-${season.id}-start`}
                                 type="date"
@@ -374,7 +398,7 @@ export function SeasonCatalog({
                                 className={INPUT}
                               />
                             </Field>
-                            <Field label="Fin" htmlFor={`season-${season.id}-end`}>
+                            <Field label={t("admin.catalog.seasons.end")} htmlFor={`season-${season.id}-end`}>
                               <input
                                 id={`season-${season.id}-end`}
                                 type="date"
@@ -386,7 +410,7 @@ export function SeasonCatalog({
                           </div>
                         </div>
                         <p className="font-body text-body-sm text-ink-muted">
-                          Marcar una temporada como activa archiva las demás.
+                          {t("admin.catalog.seasons.activeNote")}
                         </p>
                       </Editor>
                     </td>
@@ -396,9 +420,9 @@ export function SeasonCatalog({
                   <tr>
                     <td colSpan={5} className="border-b border-line px-2 pb-3">
                       <Confirm
-                        text={`¿Borrar la temporada “${season.name}”? Solo es posible si no tiene competencias, inscripciones ni juegos.`}
+                        text={t("admin.catalog.seasons.confirm", { name: season.name })}
                         pending={pending}
-                        label="Sí, borrar temporada"
+                        label={t("admin.catalog.seasons.confirmLabel")}
                         onConfirm={() => void handleDelete(season)}
                         onCancel={() => setConfirmingId(null)}
                       />
@@ -434,6 +458,7 @@ export function CompetitionCatalog({
   const [kind, setKind] = useState<"league" | "division">("league");
   const [parentId, setParentId] = useState("");
   const [sortOrder, setSortOrder] = useState("0");
+  const { t } = useI18n();
 
   function beginEdit(competition: LeagueCompetition) {
     setMessage(null);
@@ -459,10 +484,13 @@ export function CompetitionCatalog({
         competitionUpdatePayload({ name, kind, parentId, sortOrder }),
       );
       setEditingId(null);
-      setMessage({ kind: "ok", text: `Competencia “${updated.name}” actualizada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.competitions.updated", { name: updated.name }),
+      });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -474,11 +502,14 @@ export function CompetitionCatalog({
     try {
       await deleteCompetition(token, competition.id);
       setConfirmingId(null);
-      setMessage({ kind: "ok", text: `Competencia “${competition.name}” eliminada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.competitions.deleted", { name: competition.name }),
+      });
       await onChanged();
     } catch (error) {
       setConfirmingId(null);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: deleteErrorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -489,23 +520,23 @@ export function CompetitionCatalog({
   return (
     <CatalogCard
       testId="list-competitions"
-      title="Competencias de la temporada"
-      description="Edita el nombre, el tipo, la competencia padre y el orden. Solo se borra una competencia vacía."
+      title={t("admin.catalog.competitions.title")}
+      description={t("admin.catalog.competitions.description")}
       message={message}
     >
       {competitions.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay competencias en esta temporada. Crea la primera arriba.
+          {t("admin.catalog.competitions.empty")}
         </p>
       ) : (
         <TableWrap>
           <thead>
             <tr>
-              <th className={HEAD}>Nombre</th>
-              <th className={HEAD}>Tipo</th>
-              <th className={HEAD}>Padre</th>
-              <th className={HEAD}>Nivel / orden</th>
-              <th className={HEAD}>Acciones</th>
+              <th className={HEAD}>{t("admin.common.name")}</th>
+              <th className={HEAD}>{t("admin.catalog.competitions.kind")}</th>
+              <th className={HEAD}>{t("admin.catalog.competitions.parent")}</th>
+              <th className={HEAD}>{t("admin.catalog.competitions.levelOrder")}</th>
+              <th className={HEAD}>{t("admin.common.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -514,7 +545,9 @@ export function CompetitionCatalog({
                 <tr>
                   <td className={CELL}>{competition.name}</td>
                   <td className={CELL}>
-                    {competition.kind === "division" ? "División" : "Liga"}
+                    {competition.kind === "division"
+                      ? t("admin.competition.kind.division")
+                      : t("admin.competition.kind.league")}
                   </td>
                   <td className={CELL}>
                     {competition.parentId ? (nameById.get(competition.parentId) ?? "—") : "—"}
@@ -529,7 +562,7 @@ export function CompetitionCatalog({
                         className={SMALL_BUTTON}
                         onClick={() => beginEdit(competition)}
                       >
-                        Editar
+                        {t("admin.common.edit")}
                       </button>
                       <button
                         type="button"
@@ -540,7 +573,7 @@ export function CompetitionCatalog({
                           setConfirmingId(competition.id);
                         }}
                       >
-                        Borrar
+                        {t("admin.common.delete")}
                       </button>
                     </div>
                   </td>
@@ -554,7 +587,7 @@ export function CompetitionCatalog({
                         onSubmit={(event) => handleSave(event, competition)}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="Nombre" htmlFor={`competition-${competition.id}-name`}>
+                          <Field label={t("admin.common.name")} htmlFor={`competition-${competition.id}-name`}>
                             <input
                               id={`competition-${competition.id}-name`}
                               required
@@ -564,7 +597,7 @@ export function CompetitionCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Tipo" htmlFor={`competition-${competition.id}-kind`}>
+                          <Field label={t("admin.catalog.competitions.kind")} htmlFor={`competition-${competition.id}-kind`}>
                             <select
                               id={`competition-${competition.id}-kind`}
                               value={kind}
@@ -573,18 +606,21 @@ export function CompetitionCatalog({
                               }
                               className={INPUT}
                             >
-                              <option value="league">Liga</option>
-                              <option value="division">División</option>
+                              <option value="league">{t("admin.competition.kind.league")}</option>
+                              <option value="division">{t("admin.competition.kind.division")}</option>
                             </select>
                           </Field>
-                          <Field label="Competencia padre" htmlFor={`competition-${competition.id}-parent`}>
+                          <Field
+                            label={t("admin.catalog.competitions.parentField")}
+                            htmlFor={`competition-${competition.id}-parent`}
+                          >
                             <select
                               id={`competition-${competition.id}-parent`}
                               value={parentId}
                               onChange={(event) => setParentId(event.target.value)}
                               className={INPUT}
                             >
-                              <option value="">— Sin padre —</option>
+                              <option value="">{t("admin.common.noParent")}</option>
                               {competitions
                                 .filter((row) => row.id !== competition.id)
                                 .map((row) => (
@@ -594,7 +630,7 @@ export function CompetitionCatalog({
                                 ))}
                             </select>
                           </Field>
-                          <Field label="Orden" htmlFor={`competition-${competition.id}-sort`}>
+                          <Field label={t("admin.catalog.competitions.order")} htmlFor={`competition-${competition.id}-sort`}>
                             <input
                               id={`competition-${competition.id}-sort`}
                               type="number"
@@ -608,8 +644,7 @@ export function CompetitionCatalog({
                           </Field>
                         </div>
                         <p className="font-body text-body-sm text-ink-muted">
-                          Nivel {competition.level}: la API actual solo permite cambiarlo al crear
-                          la competencia.
+                          {t("admin.catalog.competitions.levelNote", { level: competition.level })}
                         </p>
                       </Editor>
                     </td>
@@ -619,9 +654,9 @@ export function CompetitionCatalog({
                   <tr>
                     <td colSpan={5} className="border-b border-line px-2 pb-3">
                       <Confirm
-                        text={`¿Borrar la competencia “${competition.name}”? Solo es posible si no tiene equipos inscritos ni juegos.`}
+                        text={t("admin.catalog.competitions.confirm", { name: competition.name })}
                         pending={pending}
-                        label="Sí, borrar competencia"
+                        label={t("admin.catalog.competitions.confirmLabel")}
                         onConfirm={() => void handleDelete(competition)}
                         onCancel={() => setConfirmingId(null)}
                       />
@@ -656,6 +691,7 @@ export function TeamCatalog({
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [abbreviation, setAbbreviation] = useState("");
+  const { t } = useI18n();
 
   function beginEdit(team: AdminTeam) {
     setMessage(null);
@@ -677,10 +713,10 @@ export function TeamCatalog({
         teamUpdatePayload({ name, slug, abbreviation }),
       );
       setEditingId(null);
-      setMessage({ kind: "ok", text: `Equipo “${updated.name}” actualizado.` });
+      setMessage({ kind: "ok", text: t("admin.catalog.teams.updated", { name: updated.name }) });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -692,11 +728,11 @@ export function TeamCatalog({
     try {
       await deleteTeam(token, team.id);
       setConfirmingId(null);
-      setMessage({ kind: "ok", text: `Equipo “${team.name}” eliminado.` });
+      setMessage({ kind: "ok", text: t("admin.catalog.teams.deleted", { name: team.name }) });
       await onChanged();
     } catch (error) {
       setConfirmingId(null);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: deleteErrorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -705,22 +741,22 @@ export function TeamCatalog({
   return (
     <CatalogCard
       testId="list-teams"
-      title="Equipos de la organización"
-      description="Edita el nombre, el slug y la abreviatura. Solo se borra un equipo sin inscripciones."
+      title={t("admin.catalog.teams.title")}
+      description={t("admin.catalog.teams.description")}
       message={message}
     >
       {teams.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay equipos. Crea el primero arriba.
+          {t("admin.catalog.teams.empty")}
         </p>
       ) : (
         <TableWrap>
           <thead>
             <tr>
-              <th className={HEAD}>Nombre</th>
-              <th className={HEAD}>Slug</th>
-              <th className={HEAD}>Abreviatura</th>
-              <th className={HEAD}>Acciones</th>
+              <th className={HEAD}>{t("admin.common.name")}</th>
+              <th className={HEAD}>{t("admin.catalog.teams.slug")}</th>
+              <th className={HEAD}>{t("admin.catalog.teams.abbreviation")}</th>
+              <th className={HEAD}>{t("admin.common.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -737,7 +773,7 @@ export function TeamCatalog({
                         className={SMALL_BUTTON}
                         onClick={() => beginEdit(team)}
                       >
-                        Editar
+                        {t("admin.common.edit")}
                       </button>
                       <button
                         type="button"
@@ -748,7 +784,7 @@ export function TeamCatalog({
                           setConfirmingId(team.id);
                         }}
                       >
-                        Borrar
+                        {t("admin.common.delete")}
                       </button>
                     </div>
                   </td>
@@ -762,7 +798,7 @@ export function TeamCatalog({
                         onSubmit={(event) => handleSave(event, team)}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          <Field label="Nombre" htmlFor={`team-${team.id}-name`}>
+                          <Field label={t("admin.common.name")} htmlFor={`team-${team.id}-name`}>
                             <input
                               id={`team-${team.id}-name`}
                               required
@@ -772,7 +808,7 @@ export function TeamCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Slug" htmlFor={`team-${team.id}-slug`}>
+                          <Field label={t("admin.catalog.teams.slug")} htmlFor={`team-${team.id}-slug`}>
                             <input
                               id={`team-${team.id}-slug`}
                               required
@@ -783,7 +819,7 @@ export function TeamCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Abreviatura" htmlFor={`team-${team.id}-abbreviation`}>
+                          <Field label={t("admin.catalog.teams.abbreviation")} htmlFor={`team-${team.id}-abbreviation`}>
                             <input
                               id={`team-${team.id}-abbreviation`}
                               maxLength={16}
@@ -801,9 +837,9 @@ export function TeamCatalog({
                   <tr>
                     <td colSpan={4} className="border-b border-line px-2 pb-3">
                       <Confirm
-                        text={`¿Borrar el equipo “${team.name}”? Solo es posible si no tiene inscripciones en ninguna temporada.`}
+                        text={t("admin.catalog.teams.confirm", { name: team.name })}
                         pending={pending}
-                        label="Sí, borrar equipo"
+                        label={t("admin.catalog.teams.confirmLabel")}
                         onConfirm={() => void handleDelete(team)}
                         onCancel={() => setConfirmingId(null)}
                       />
@@ -840,6 +876,7 @@ export function TeamSeasonCatalog({
   const [name, setName] = useState("");
   const [abbreviation, setAbbreviation] = useState("");
   const [competitionId, setCompetitionId] = useState("");
+  const { t } = useI18n();
 
   function beginEdit(teamSeason: LeagueTeamSeason) {
     setMessage(null);
@@ -864,10 +901,13 @@ export function TeamSeasonCatalog({
         teamSeasonUpdatePayload({ name, abbreviation, competitionId }),
       );
       setEditingId(null);
-      setMessage({ kind: "ok", text: `Inscripción “${updated.name}” actualizada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.enrollments.updated", { name: updated.name }),
+      });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -879,11 +919,14 @@ export function TeamSeasonCatalog({
     try {
       await deleteTeamSeason(token, teamSeason.id);
       setConfirmingId(null);
-      setMessage({ kind: "ok", text: `Inscripción “${teamSeason.name}” eliminada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.enrollments.deleted", { name: teamSeason.name }),
+      });
       await onChanged();
     } catch (error) {
       setConfirmingId(null);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: deleteErrorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -892,23 +935,23 @@ export function TeamSeasonCatalog({
   return (
     <CatalogCard
       testId="list-team-seasons"
-      title="Inscripciones de la competencia"
-      description="Edita el nombre y la abreviatura, mueve la inscripción de competencia o bórrala si no tiene juegos."
+      title={t("admin.catalog.enrollments.title")}
+      description={t("admin.catalog.enrollments.description")}
       message={message}
     >
       {teamSeasons.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay equipos inscritos en esta competencia. Inscribe uno arriba.
+          {t("admin.catalog.enrollments.empty")}
         </p>
       ) : (
         <TableWrap>
           <thead>
             <tr>
-              <th className={HEAD}>Nombre</th>
-              <th className={HEAD}>Equipo</th>
-              <th className={HEAD}>Competencia</th>
-              <th className={HEAD}>Abreviatura</th>
-              <th className={HEAD}>Acciones</th>
+              <th className={HEAD}>{t("admin.common.name")}</th>
+              <th className={HEAD}>{t("admin.catalog.enrollments.team")}</th>
+              <th className={HEAD}>{t("admin.catalog.enrollments.competition")}</th>
+              <th className={HEAD}>{t("admin.catalog.enrollments.abbreviation")}</th>
+              <th className={HEAD}>{t("admin.common.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -926,7 +969,7 @@ export function TeamSeasonCatalog({
                         className={SMALL_BUTTON}
                         onClick={() => beginEdit(teamSeason)}
                       >
-                        Editar
+                        {t("admin.common.edit")}
                       </button>
                       <button
                         type="button"
@@ -937,7 +980,7 @@ export function TeamSeasonCatalog({
                           setConfirmingId(teamSeason.id);
                         }}
                       >
-                        Borrar
+                        {t("admin.common.delete")}
                       </button>
                     </div>
                   </td>
@@ -951,7 +994,7 @@ export function TeamSeasonCatalog({
                         onSubmit={(event) => handleSave(event, teamSeason)}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          <Field label="Nombre" htmlFor={`team-season-${teamSeason.id}-name`}>
+                          <Field label={t("admin.common.name")} htmlFor={`team-season-${teamSeason.id}-name`}>
                             <input
                               id={`team-season-${teamSeason.id}-name`}
                               required
@@ -962,7 +1005,7 @@ export function TeamSeasonCatalog({
                             />
                           </Field>
                           <Field
-                            label="Abreviatura"
+                            label={t("admin.catalog.enrollments.abbreviation")}
                             htmlFor={`team-season-${teamSeason.id}-abbreviation`}
                           >
                             <input
@@ -974,7 +1017,7 @@ export function TeamSeasonCatalog({
                             />
                           </Field>
                           <Field
-                            label="Competencia"
+                            label={t("admin.catalog.enrollments.competition")}
                             htmlFor={`team-season-${teamSeason.id}-competition`}
                           >
                             <select
@@ -983,7 +1026,7 @@ export function TeamSeasonCatalog({
                               onChange={(event) => setCompetitionId(event.target.value)}
                               className={INPUT}
                             >
-                              <option value="">— Selecciona —</option>
+                              <option value="">{t("admin.common.select")}</option>
                               {competitions.map((competition) => (
                                 <option key={competition.id} value={competition.id}>
                                   {competition.name}
@@ -993,8 +1036,7 @@ export function TeamSeasonCatalog({
                           </Field>
                         </div>
                         <p className="font-body text-body-sm text-ink-muted">
-                          Mover una inscripción requiere permiso de administración sobre la
-                          competencia de destino.
+                          {t("admin.catalog.enrollments.moveNote")}
                         </p>
                       </Editor>
                     </td>
@@ -1004,9 +1046,9 @@ export function TeamSeasonCatalog({
                   <tr>
                     <td colSpan={5} className="border-b border-line px-2 pb-3">
                       <Confirm
-                        text={`¿Borrar la inscripción “${teamSeason.name}”? Solo es posible si no tiene juegos asociados.`}
+                        text={t("admin.catalog.enrollments.confirm", { name: teamSeason.name })}
                         pending={pending}
-                        label="Sí, borrar inscripción"
+                        label={t("admin.catalog.enrollments.confirmLabel")}
                         onConfirm={() => void handleDelete(teamSeason)}
                         onCancel={() => setConfirmingId(null)}
                       />
@@ -1044,6 +1086,7 @@ export function PlayerCatalog({
   const [consentForId, setConsentForId] = useState<string | null>(null);
   const [guardianName, setGuardianName] = useState("");
   const [relationship, setRelationship] = useState("");
+  const { t } = useI18n();
 
   function beginEdit(player: AdminPlayer) {
     setMessage(null);
@@ -1078,11 +1121,13 @@ export function PlayerCatalog({
       setConsentForId(null);
       setMessage({
         kind: "ok",
-        text: `Nombre público autorizado para ${player.firstName} ${player.lastName}.`,
+        text: t("admin.catalog.players.consentGranted", {
+          name: `${player.firstName} ${player.lastName}`,
+        }),
       });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1095,11 +1140,13 @@ export function PlayerCatalog({
       await revokeNameConsent(token, player.id);
       setMessage({
         kind: "ok",
-        text: `Nombre público oculto para ${player.firstName} ${player.lastName}.`,
+        text: t("admin.catalog.players.consentRevoked", {
+          name: `${player.firstName} ${player.lastName}`,
+        }),
       });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1118,11 +1165,13 @@ export function PlayerCatalog({
       setEditingId(null);
       setMessage({
         kind: "ok",
-        text: `Jugador ${updated.firstName} ${updated.lastName} actualizado.`,
+        text: t("admin.catalog.players.updated", {
+          name: `${updated.firstName} ${updated.lastName}`,
+        }),
       });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1139,8 +1188,18 @@ export function PlayerCatalog({
         kind: "ok",
         text:
           result.rosterEntriesDeleted > 0
-            ? `Jugador ${player.firstName} ${player.lastName} eliminado con ${result.rosterEntriesDeleted} entrada(s) de roster.`
-            : `Jugador ${player.firstName} ${player.lastName} eliminado.`,
+            ? t(
+                result.rosterEntriesDeleted === 1
+                  ? "admin.catalog.players.deletedWithRoster.one"
+                  : "admin.catalog.players.deletedWithRoster.other",
+                {
+                  name: `${player.firstName} ${player.lastName}`,
+                  count: result.rosterEntriesDeleted,
+                },
+              )
+            : t("admin.catalog.players.deleted", {
+                name: `${player.firstName} ${player.lastName}`,
+              }),
       });
       await onChanged();
     } catch (error) {
@@ -1148,12 +1207,12 @@ export function PlayerCatalog({
         setForce(true);
         setMessage({
           kind: "error",
-          text: "El jugador tiene entradas de roster. Confirma otra vez para borrarlo junto con ellas.",
+          text: t("admin.catalog.players.forceWarning"),
         });
       } else {
         setConfirmingId(null);
         setForce(false);
-        setMessage({ kind: "error", text: errorText(error) });
+        setMessage({ kind: "error", text: deleteErrorText(error, t) });
       }
     } finally {
       setPending(false);
@@ -1172,28 +1231,25 @@ export function PlayerCatalog({
   return (
     <CatalogCard
       testId="list-players"
-      title="Jugadores de la organización"
-      description="Edita el nombre, autoriza su publicación o borra el jugador. El nombre permanece oculto hasta que la liga registre el consentimiento correspondiente."
+      title={t("admin.catalog.players.title")}
+      description={t("admin.catalog.players.description")}
       message={message}
     >
       <p className="mt-4 border-l-4 border-accent bg-surface-low p-3 font-body text-body-sm text-ink">
-        La liga es responsable de contar con la aprobación de cada participante —y de
-        su tutor o responsable si es menor— antes de publicar su nombre. Sin ese
-        consentimiento, la plataforma mantiene el nombre oculto y solo muestra dorsal
-        y posición.
+        {t("admin.catalog.players.consentDisclaimer")}
       </p>
       {players.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay jugadores. Crea el primero arriba.
+          {t("admin.catalog.players.empty")}
         </p>
       ) : (
         <TableWrap>
           <thead>
             <tr>
-              <th className={HEAD}>Nombre</th>
-              <th className={HEAD}>Apellido</th>
-              <th className={HEAD}>Nombre público</th>
-              <th className={HEAD}>Acciones</th>
+              <th className={HEAD}>{t("admin.catalog.players.firstName")}</th>
+              <th className={HEAD}>{t("admin.catalog.players.lastName")}</th>
+              <th className={HEAD}>{t("admin.catalog.players.publicName")}</th>
+              <th className={HEAD}>{t("admin.common.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1202,7 +1258,9 @@ export function PlayerCatalog({
                 <tr>
                   <td className={CELL}>{player.firstName}</td>
                   <td className={CELL}>{player.lastName}</td>
-                  <td className={CELL}>{player.namePublic ? "Sí" : "No"}</td>
+                  <td className={CELL}>
+                    {player.namePublic ? t("admin.common.yes") : t("admin.common.no")}
+                  </td>
                   <td className={`${CELL} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       <button
@@ -1210,7 +1268,7 @@ export function PlayerCatalog({
                         className={SMALL_BUTTON}
                         onClick={() => beginEdit(player)}
                       >
-                        Editar
+                        {t("admin.common.edit")}
                       </button>
                       {player.namePublic ? (
                         <button
@@ -1219,7 +1277,7 @@ export function PlayerCatalog({
                           disabled={pending}
                           onClick={() => void handleRevokeConsent(player)}
                         >
-                          Ocultar nombre
+                          {t("admin.catalog.players.hideName")}
                         </button>
                       ) : (
                         <button
@@ -1227,7 +1285,7 @@ export function PlayerCatalog({
                           className={SMALL_BUTTON}
                           onClick={() => beginConsent(player)}
                         >
-                          Autorizar nombre
+                          {t("admin.catalog.players.authorizeName")}
                         </button>
                       )}
                       <button
@@ -1235,7 +1293,7 @@ export function PlayerCatalog({
                         className={SMALL_DANGER}
                         onClick={() => beginDelete(player)}
                       >
-                        Borrar
+                        {t("admin.common.delete")}
                       </button>
                     </div>
                   </td>
@@ -1249,7 +1307,7 @@ export function PlayerCatalog({
                         onSubmit={(event) => handleSave(event, player)}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="Nombre" htmlFor={`player-${player.id}-first`}>
+                          <Field label={t("admin.catalog.players.firstName")} htmlFor={`player-${player.id}-first`}>
                             <input
                               id={`player-${player.id}-first`}
                               required
@@ -1259,7 +1317,7 @@ export function PlayerCatalog({
                               className={INPUT}
                             />
                           </Field>
-                          <Field label="Apellido" htmlFor={`player-${player.id}-last`}>
+                          <Field label={t("admin.catalog.players.lastName")} htmlFor={`player-${player.id}-last`}>
                             <input
                               id={`player-${player.id}-last`}
                               required
@@ -1283,13 +1341,13 @@ export function PlayerCatalog({
                         onSubmit={(event) => handleGrantConsent(event, player)}
                       >
                         <p className="mb-3 font-body text-body-sm text-ink-muted">
-                          Registra quién autoriza publicar el nombre completo de{" "}
-                          {player.firstName} {player.lastName}. Sin este registro, el
-                          público solo verá dorsal y posición.
+                          {t("admin.catalog.players.consentIntro", {
+                            name: `${player.firstName} ${player.lastName}`,
+                          })}
                         </p>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <Field
-                            label="Nombre del tutor o responsable"
+                            label={t("admin.catalog.players.guardian")}
                             htmlFor={`player-${player.id}-guardian`}
                           >
                             <input
@@ -1302,7 +1360,7 @@ export function PlayerCatalog({
                             />
                           </Field>
                           <Field
-                            label="Relación (opcional)"
+                            label={t("admin.catalog.players.relationship")}
                             htmlFor={`player-${player.id}-relationship`}
                           >
                             <input
@@ -1326,11 +1384,19 @@ export function PlayerCatalog({
                   <Confirm
                     text={
                       force
-                        ? `¿Borrar a ${confirmingPlayer.firstName} ${confirmingPlayer.lastName} y todas sus entradas de roster? Esta acción no se puede deshacer.`
-                        : `¿Borrar a ${confirmingPlayer.firstName} ${confirmingPlayer.lastName}?`
+                        ? t("admin.catalog.players.confirmForce", {
+                            name: `${confirmingPlayer.firstName} ${confirmingPlayer.lastName}`,
+                          })
+                        : t("admin.catalog.players.confirm", {
+                            name: `${confirmingPlayer.firstName} ${confirmingPlayer.lastName}`,
+                          })
                     }
                     pending={pending}
-                    label={force ? "Sí, borrar jugador y roster" : "Sí, borrar jugador"}
+                    label={
+                      force
+                        ? t("admin.catalog.players.confirmForceLabel")
+                        : t("admin.catalog.players.confirmLabel")
+                    }
                     onConfirm={() => void handleDelete(confirmingPlayer)}
                     onCancel={() => {
                       setConfirmingId(null);
@@ -1350,11 +1416,11 @@ export function PlayerCatalog({
 // ---------------------------------------------------------------------------
 // Rosters
 
-function rosterImportErrorText(error: unknown): string {
+function rosterImportErrorText(error: unknown, t: Translate): string {
   if (error instanceof AdminApiError) {
-    return rosterImportErrorMessage(error.status, error.detail);
+    return rosterImportErrorMessage(error.status, error.detail, t);
   }
-  return "Error inesperado. Inténtalo de nuevo.";
+  return t("admin.error.unexpected");
 }
 
 function RosterCsvImport({
@@ -1372,6 +1438,7 @@ function RosterCsvImport({
   const [applied, setApplied] = useState<RosterImportResult | null>(null);
   const [pending, setPending] = useState<"preview" | "apply" | null>(null);
   const [message, setMessage] = useState<Message>(null);
+  const { t } = useI18n();
 
   function resetDerived() {
     setParsed(null);
@@ -1381,7 +1448,7 @@ function RosterCsvImport({
   }
 
   async function handlePreview() {
-    const result = parseRosterCsv(text);
+    const result = parseRosterCsv(text, t);
     setParsed(result);
     setPreview(null);
     setApplied(null);
@@ -1390,14 +1457,17 @@ function RosterCsvImport({
     if (result.rows.length === 0) {
       setMessage({
         kind: "error",
-        text: "El CSV no contiene filas válidas. Usa una línea por jugador.",
+        text: t("admin.csv.empty"),
       });
       return;
     }
     if (result.errors.length > 0) {
       setMessage({
         kind: "error",
-        text: `Corrige ${result.errors.length} fila(s) antes de previsualizar.`,
+        text: t(
+          result.errors.length === 1 ? "admin.csv.fixRows.one" : "admin.csv.fixRows.other",
+          { count: result.errors.length },
+        ),
       });
       return;
     }
@@ -1408,10 +1478,27 @@ function RosterCsvImport({
       setPreview(next);
       setMessage({
         kind: "ok",
-        text: `Previsualización: ${next.created.players} jugador(es) nuevo(s), ${next.created.rosterEntries} alta(s) y ${next.updated.rosterEntries} actualización(es).`,
+        text: t("admin.csv.previewResult", {
+          players: t(
+            next.created.players === 1 ? "admin.csv.players.one" : "admin.csv.players.other",
+            { count: next.created.players },
+          ),
+          entries: t(
+            next.created.rosterEntries === 1
+              ? "admin.csv.entries.one"
+              : "admin.csv.entries.other",
+            { count: next.created.rosterEntries },
+          ),
+          updates: t(
+            next.updated.rosterEntries === 1
+              ? "admin.csv.updates.one"
+              : "admin.csv.updates.other",
+            { count: next.updated.rosterEntries },
+          ),
+        }),
       });
     } catch (error) {
-      setMessage({ kind: "error", text: rosterImportErrorText(error) });
+      setMessage({ kind: "error", text: rosterImportErrorText(error, t) });
     } finally {
       setPending(null);
     }
@@ -1432,11 +1519,28 @@ function RosterCsvImport({
       setApplied(result);
       setMessage({
         kind: "ok",
-        text: `Roster importado: ${result.created.players} jugador(es) nuevo(s), ${result.created.rosterEntries} alta(s) y ${result.updated.rosterEntries} actualización(es).`,
+        text: t("admin.csv.imported", {
+          players: t(
+            result.created.players === 1 ? "admin.csv.players.one" : "admin.csv.players.other",
+            { count: result.created.players },
+          ),
+          entries: t(
+            result.created.rosterEntries === 1
+              ? "admin.csv.entries.one"
+              : "admin.csv.entries.other",
+            { count: result.created.rosterEntries },
+          ),
+          updates: t(
+            result.updated.rosterEntries === 1
+              ? "admin.csv.updates.one"
+              : "admin.csv.updates.other",
+            { count: result.updated.rosterEntries },
+          ),
+        }),
       });
       await onImported();
     } catch (error) {
-      setMessage({ kind: "error", text: rosterImportErrorText(error) });
+      setMessage({ kind: "error", text: rosterImportErrorText(error, t) });
     } finally {
       setPending(null);
     }
@@ -1452,12 +1556,15 @@ function RosterCsvImport({
   return (
     <details className="mt-3 border border-line">
       <summary className="cursor-pointer px-3 py-2 font-label-caps text-label-caps uppercase text-ink transition-colors hover:text-accent">
-        Pegar CSV
+        {t("admin.csv.summary")}
       </summary>
       <div className="border-t border-line px-3 py-3">
         <p className="font-body text-body-sm text-ink-muted">
-          Una línea por jugador: <span className="font-semibold text-ink">nombre, apellido, dorsal, posición</span>.
-          Dorsal y posición pueden quedar vacíos. Las comillas permiten nombres con comas.
+          {t("admin.csv.instructionsBefore")}{" "}
+          <span className="font-semibold text-ink">
+            {t("admin.csv.instructionsColumns")}
+          </span>
+          . {t("admin.csv.instructionsAfter")}
         </p>
         <textarea
           value={text}
@@ -1476,7 +1583,7 @@ function RosterCsvImport({
             disabled={text.trim().length === 0 || pending !== null}
             className={SMALL_BUTTON}
           >
-            {pending === "preview" ? "Previsualizando…" : "Previsualizar"}
+            {pending === "preview" ? t("admin.csv.previewing") : t("admin.csv.preview")}
           </button>
           <button
             type="button"
@@ -1484,7 +1591,7 @@ function RosterCsvImport({
             disabled={!canApply}
             className={SMALL_BUTTON}
           >
-            {pending === "apply" ? "Aplicando…" : "Aplicar"}
+            {pending === "apply" ? t("admin.csv.applying") : t("admin.csv.apply")}
           </button>
         </div>
         {message ? (
@@ -1496,7 +1603,7 @@ function RosterCsvImport({
           <ul className="mt-3 list-disc border-l-4 border-accent bg-accent-soft px-6 py-2 font-body text-body-sm text-ink">
             {parsed.errors.map((error) => (
               <li key={`${error.line}-${error.message}`}>
-                Línea {error.line}: {error.message}
+                {t("admin.csv.line", { line: error.line, message: error.message })}
               </li>
             ))}
           </ul>
@@ -1505,11 +1612,11 @@ function RosterCsvImport({
           <TableWrap>
             <thead>
               <tr>
-                <th className={HEAD}>Fila</th>
-                <th className={HEAD}>Nombre</th>
-                <th className={HEAD}>Dorsal</th>
-                <th className={HEAD}>Posición</th>
-                <th className={HEAD}>Acción</th>
+                <th className={HEAD}>{t("admin.csv.table.row")}</th>
+                <th className={HEAD}>{t("admin.csv.table.name")}</th>
+                <th className={HEAD}>{t("admin.csv.table.jersey")}</th>
+                <th className={HEAD}>{t("admin.csv.table.position")}</th>
+                <th className={HEAD}>{t("admin.csv.table.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1524,7 +1631,9 @@ function RosterCsvImport({
                     <td className={CELL}>{row.jersey || "—"}</td>
                     <td className={CELL}>{row.primaryPosition || "—"}</td>
                     <td className={CELL}>
-                      {resultRow ? ROSTER_ACTION_LABELS[resultRow.action] : "Pendiente"}
+                      {resultRow
+                        ? rosterActionLabel(resultRow.action, t)
+                        : t("admin.csv.pending")}
                     </td>
                   </tr>
                 );
@@ -1557,6 +1666,7 @@ export function RosterCatalog({
   const [eligibilityStart, setEligibilityStart] = useState("");
   const [eligibilityEnd, setEligibilityEnd] = useState("");
   const [status, setStatus] = useState<"active" | "inactive">("active");
+  const { t } = useI18n();
 
   function beginEdit(entry: LeagueRosterEntry) {
     setMessage(null);
@@ -1586,10 +1696,15 @@ export function RosterCatalog({
         }),
       );
       setEditingId(null);
-      setMessage({ kind: "ok", text: `Roster de ${entry.firstName} ${entry.lastName} actualizado.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.roster.updated", {
+          name: `${entry.firstName} ${entry.lastName}`,
+        }),
+      });
       await onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1603,12 +1718,14 @@ export function RosterCatalog({
       setConfirmingId(null);
       setMessage({
         kind: "ok",
-        text: `${entry.firstName} ${entry.lastName} eliminado del roster.`,
+        text: t("admin.catalog.roster.deleted", {
+          name: `${entry.firstName} ${entry.lastName}`,
+        }),
       });
       await onChanged();
     } catch (error) {
       setConfirmingId(null);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: deleteErrorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1617,13 +1734,13 @@ export function RosterCatalog({
   return (
     <CatalogCard
       testId="list-roster"
-      title="Rosters de la competencia"
-      description="Edita dorsal, posición, elegibilidad y estado, o quita a un jugador del roster."
+      title={t("admin.catalog.roster.title")}
+      description={t("admin.catalog.roster.description")}
       message={message}
     >
       {teamSeasons.length === 0 ? (
         <p className="mt-4 font-body text-body-sm text-ink-muted">
-          Aún no hay inscripciones en esta competencia.
+          {t("admin.catalog.roster.empty")}
         </p>
       ) : (
         <div className="mt-4 space-y-6">
@@ -1636,7 +1753,12 @@ export function RosterCatalog({
                     {teamSeason.name}
                   </h3>
                   <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    {entries.length} jugador(es)
+                    {t(
+                      entries.length === 1
+                        ? "admin.catalog.roster.playerCount.one"
+                        : "admin.catalog.roster.playerCount.other",
+                      { count: entries.length },
+                    )}
                   </span>
                 </div>
                 <RosterCsvImport
@@ -1646,18 +1768,18 @@ export function RosterCatalog({
                 />
                 {entries.length === 0 ? (
                   <p className="mt-2 font-body text-body-sm text-ink-muted">
-                    Aún no hay jugadores en este roster.
+                    {t("admin.catalog.roster.emptyTeam")}
                   </p>
                 ) : (
                   <TableWrap>
                     <thead>
                       <tr>
-                        <th className={HEAD}>Jugador</th>
-                        <th className={HEAD}>Dorsal</th>
-                        <th className={HEAD}>Posición</th>
-                        <th className={HEAD}>Elegibilidad</th>
-                        <th className={HEAD}>Estado</th>
-                        <th className={HEAD}>Acciones</th>
+                        <th className={HEAD}>{t("admin.catalog.roster.player")}</th>
+                        <th className={HEAD}>{t("admin.catalog.roster.jersey")}</th>
+                        <th className={HEAD}>{t("admin.catalog.roster.position")}</th>
+                        <th className={HEAD}>{t("admin.catalog.roster.eligibility")}</th>
+                        <th className={HEAD}>{t("admin.catalog.roster.status")}</th>
+                        <th className={HEAD}>{t("admin.common.actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1674,7 +1796,9 @@ export function RosterCatalog({
                               {formatDate(entry.eligibilityEnd)}
                             </td>
                             <td className={CELL}>
-                              {entry.status === "active" ? "Activo" : "Inactivo"}
+                              {entry.status === "active"
+                                ? t("admin.roster.status.active")
+                                : t("admin.roster.status.inactive")}
                             </td>
                             <td className={`${CELL} whitespace-nowrap`}>
                               <div className="flex flex-wrap gap-2">
@@ -1683,7 +1807,7 @@ export function RosterCatalog({
                                   className={SMALL_BUTTON}
                                   onClick={() => beginEdit(entry)}
                                 >
-                                  Editar
+                                  {t("admin.common.edit")}
                                 </button>
                                 <button
                                   type="button"
@@ -1694,7 +1818,7 @@ export function RosterCatalog({
                                     setConfirmingId(entry.id);
                                   }}
                                 >
-                                  Quitar
+                                  {t("admin.catalog.roster.remove")}
                                 </button>
                               </div>
                             </td>
@@ -1708,7 +1832,7 @@ export function RosterCatalog({
                                   onSubmit={(event) => handleSave(event, entry)}
                                 >
                                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <Field label="Dorsal" htmlFor={`roster-${entry.id}-jersey`}>
+                                    <Field label={t("admin.catalog.roster.jersey")} htmlFor={`roster-${entry.id}-jersey`}>
                                       <input
                                         id={`roster-${entry.id}-jersey`}
                                         maxLength={8}
@@ -1718,7 +1842,7 @@ export function RosterCatalog({
                                       />
                                     </Field>
                                     <Field
-                                      label="Posición"
+                                      label={t("admin.catalog.roster.position")}
                                       htmlFor={`roster-${entry.id}-position`}
                                     >
                                       <input
@@ -1731,7 +1855,7 @@ export function RosterCatalog({
                                         className={INPUT}
                                       />
                                     </Field>
-                                    <Field label="Estado" htmlFor={`roster-${entry.id}-status`}>
+                                    <Field label={t("admin.catalog.roster.updatedLabel")} htmlFor={`roster-${entry.id}-status`}>
                                       <select
                                         id={`roster-${entry.id}-status`}
                                         value={status}
@@ -1744,12 +1868,16 @@ export function RosterCatalog({
                                         }
                                         className={INPUT}
                                       >
-                                        <option value="active">Activo</option>
-                                        <option value="inactive">Inactivo</option>
+                                        <option value="active">
+                                          {t("admin.roster.status.active")}
+                                        </option>
+                                        <option value="inactive">
+                                          {t("admin.roster.status.inactive")}
+                                        </option>
                                       </select>
                                     </Field>
                                     <Field
-                                      label="Elegible desde"
+                                      label={t("admin.catalog.roster.eligibleFrom")}
                                       htmlFor={`roster-${entry.id}-start`}
                                     >
                                       <input
@@ -1763,7 +1891,7 @@ export function RosterCatalog({
                                       />
                                     </Field>
                                     <Field
-                                      label="Elegible hasta"
+                                      label={t("admin.catalog.roster.eligibleUntil")}
                                       htmlFor={`roster-${entry.id}-end`}
                                     >
                                       <input
@@ -1785,9 +1913,12 @@ export function RosterCatalog({
                             <tr>
                               <td colSpan={6} className="border-b border-line px-2 pb-3">
                                 <Confirm
-                                  text={`¿Quitar a ${entry.firstName} ${entry.lastName} del roster de ${teamSeason.name}?`}
+                                  text={t("admin.catalog.roster.confirm", {
+                                    name: `${entry.firstName} ${entry.lastName}`,
+                                    team: teamSeason.name,
+                                  })}
                                   pending={pending}
-                                  label="Sí, quitar del roster"
+                                  label={t("admin.catalog.roster.confirmLabel")}
                                   onConfirm={() => void handleDelete(entry)}
                                   onCancel={() => setConfirmingId(null)}
                                 />

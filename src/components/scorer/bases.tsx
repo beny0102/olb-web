@@ -1,20 +1,33 @@
+"use client";
+
+import { useI18n } from "@/components/i18n-provider";
+
 interface BasesProps {
   first: string | null;
   second: string | null;
   third: string | null;
 }
 
-function label(occupied: string | null, name: string): string {
-  return occupied ? `${name} ocupada` : `${name} libre`;
-}
-
 /** The diamond: gold marks an occupied base, navy stays empty. */
 export function Bases({ first, second, third }: BasesProps) {
+  const { t } = useI18n();
+
+  function label(occupied: string | null, base: string): string {
+    const name = t(`scorer.bases.${base}`);
+    return occupied
+      ? t("scorer.bases.occupied", { base: name })
+      : t("scorer.bases.free", { base: name });
+  }
+
   return (
     <div
       className="relative h-20 w-20 shrink-0"
       role="img"
-      aria-label={`Bases: ${label(first, "primera")}, ${label(second, "segunda")}, ${label(third, "tercera")}`}
+      aria-label={t("scorer.bases.aria", {
+        first: label(first, "first"),
+        second: label(second, "second"),
+        third: label(third, "third"),
+      })}
     >
       <span
         className={`absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 rotate-45 border ${

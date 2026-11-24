@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
+import { APP_TIME_ZONE, LOCALE_TAG } from "@/lib/i18n/config";
+import type { Locale, Translate } from "@/lib/i18n";
 import {
   ADMIN_TOKEN_KEY,
+  adminErrorMessage,
   competitionPayload,
+  gameDeleteErrorMessage,
   gamePayload,
   gameReschedulePayload,
   gameStatusLabel,
+  loginErrorMessage,
   orgAdminMemberships,
   playerPayload,
   rosterEntryPayload,
@@ -76,15 +82,21 @@ const BUTTON =
   "min-h-12 border-b-2 border-transparent bg-band px-6 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-60";
 const EMPTY = "font-body text-body-sm text-ink-muted";
 
-function errorText(error: unknown): string {
-  return error instanceof AdminApiError ? error.message : "Error inesperado. Inténtalo de nuevo.";
+function errorText(error: unknown, t: Translate): string {
+  return error instanceof AdminApiError
+    ? adminErrorMessage(error.status, t)
+    : t("admin.error.unexpected");
 }
 
-function formatTimestamp(value: string | null): string | null {
+function formatTimestamp(value: string | null, localeTag: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat(localeTag, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: APP_TIME_ZONE,
+  }).format(date);
 }
 
 function FormCard({
@@ -159,9 +171,10 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function Submit({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <button type="submit" disabled={pending} className={BUTTON}>
-      {pending ? "Guardando…" : children}
+      {pending ? t("admin.common.saving") : children}
     </button>
   );
 }
@@ -176,6 +189,7 @@ function LoginView({
   initialError: string | null;
   onLogin: (email: string, password: string) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(
     initialError ? { kind: "error", text: initialError } : null,
@@ -190,7 +204,13 @@ function LoginView({
     try {
       await onLogin(String(data.get("email") ?? ""), String(data.get("password") ?? ""));
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({
+        kind: "error",
+        text:
+          error instanceof AdminApiError
+            ? loginErrorMessage(error.status, t)
+            : t("admin.error.unexpected"),
+      });
     } finally {
       setPending(false);
     }
@@ -202,18 +222,18 @@ function LoginView({
         <div className="h-1 bg-accent" />
         <div className="p-6 md:p-8">
           <span className="font-label-caps text-label-caps uppercase text-accent">
-            Acceso restringido
+            {t("admin.login.kicker")}
           </span>
           <h1 className="mt-1 font-display text-headline-md uppercase text-ink">
-            Consola de administración
+            {t("admin.login.title")}
           </h1>
           <p className="mt-2 font-body text-body-sm text-ink-muted">
-            Inicia sesión con una cuenta con rol <span className="font-mono">org_admin</span> para
-            crear temporadas, competencias, equipos, jugadores y juegos.
+            {t("admin.login.introBefore")} <span className="font-mono">org_admin</span>{" "}
+            {t("admin.login.introAfter")}
           </p>
 
           <form data-testid="form-login" onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Field label="Correo" htmlFor="admin-email">
+            <Field label={t("admin.login.email")} htmlFor="admin-email">
               <input
                 id="admin-email"
                 name="email"
@@ -224,7 +244,7 @@ function LoginView({
                 placeholder="admin@liga-metropolitana.olb"
               />
             </Field>
-            <Field label="Contraseña" htmlFor="admin-password">
+            <Field label={t("admin.login.password")} htmlFor="admin-password">
               <input
                 id="admin-password"
                 name="password"
@@ -235,24 +255,24 @@ function LoginView({
               />
             </Field>
             <FormMessage message={message} />
-            <Submit pending={pending}>Entrar</Submit>
+            <Submit pending={pending}>{t("admin.login.submit")}</Submit>
           </form>
 
           <div className="mt-6 border-t border-line pt-4">
             <div className="font-label-caps text-label-caps uppercase text-ink">
-              Credenciales de demostración
+              {t("admin.login.demoTitle")}
             </div>
             <p className="mt-1 font-mono text-[12px] break-all text-ink-muted">
               admin@liga-metropolitana.olb · olb-demo-admin
             </p>
             <p className="mt-1 font-body text-body-sm text-ink-muted">
-              Solo para una instancia local con el seed de demostración.
+              {t("admin.login.demoNote")}
             </p>
           </div>
         </div>
       </section>
       <p className="mt-4 text-center font-body text-body-sm text-ink-muted">
-        API: <span className="font-mono">{adminApiBase()}</span>
+        {t("admin.login.apiLabel")} <span className="font-mono">{adminApiBase()}</span>
       </p>
     </div>
   );
@@ -265,19 +285,22 @@ function NoAccessView({
   user: AdminUser;
   onLogout: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-12 md:px-8">
       <section className="border border-line-strong bg-raised">
         <div className="h-1 bg-accent" />
         <div className="p-6 md:p-8">
           <span className="font-label-caps text-label-caps uppercase text-accent">
-            Acceso denegado
+            {t("admin.noAccess.kicker")}
           </span>
-          <h1 className="mt-1 font-display text-headline-md uppercase text-ink">Sin permiso</h1>
+          <h1 className="mt-1 font-display text-headline-md uppercase text-ink">
+            {t("admin.noAccess.title")}
+          </h1>
           <p className="mt-2 font-body text-body-md text-ink-muted">
-            La cuenta <span className="font-mono">{user.email}</span> no tiene una membresía{" "}
-            <span className="font-mono">org_admin</span>. Pide acceso a la organización o usa la
-            cuenta de demostración.
+            {t("admin.noAccess.introBefore")} <span className="font-mono">{user.email}</span>{" "}
+            {t("admin.noAccess.introRoleBefore")} <span className="font-mono">org_admin</span>
+            {t("admin.noAccess.introAfter")}
           </p>
           <p className="mt-4 border-l-4 border-gold bg-surface-low px-3 py-2 font-mono text-[12px] break-all text-ink">
             admin@liga-metropolitana.olb · olb-demo-admin
@@ -287,7 +310,7 @@ function NoAccessView({
             onClick={() => void onLogout()}
             className={`${BUTTON} mt-6`}
           >
-            Cerrar sesión
+            {t("admin.noAccess.logout")}
           </button>
         </div>
       </section>
@@ -307,6 +330,7 @@ function SeasonForm({
   organizationId: string;
   onCreated: (season: LeagueSeason) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const year = new Date().getFullYear() + 1;
@@ -330,10 +354,13 @@ function SeasonForm({
         ),
       );
       onCreated(season);
-      setMessage({ kind: "ok", text: `Temporada ${season.year} creada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.season.form.created", { year: season.year }),
+      });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -342,16 +369,16 @@ function SeasonForm({
   return (
     <FormCard
       testId="form-season"
-      kicker="Paso 1"
-      title="Temporada"
-      description="Una temporada activa archiva las demás de la organización."
+      kicker={t("admin.form.step", { step: 1 })}
+      title={t("admin.season.form.title")}
+      description={t("admin.season.form.description")}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Nombre de la temporada" htmlFor="season-name">
-          <input id="season-name" name="name" required maxLength={120} className={INPUT} placeholder="Temporada 2027" />
+        <Field label={t("admin.season.form.name")} htmlFor="season-name">
+          <input id="season-name" name="name" required maxLength={120} className={INPUT} placeholder={t("admin.season.form.namePlaceholder")} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Año" htmlFor="season-year">
+          <Field label={t("admin.season.form.year")} htmlFor="season-year">
             <input
               id="season-year"
               name="year"
@@ -363,15 +390,15 @@ function SeasonForm({
               className={INPUT}
             />
           </Field>
-          <Field label="Estado" htmlFor="season-status">
+          <Field label={t("admin.season.form.status")} htmlFor="season-status">
             <select id="season-status" name="status" defaultValue="active" className={INPUT}>
-              <option value="active">Activa</option>
-              <option value="archived">Archivada</option>
+              <option value="active">{t("admin.season.status.active")}</option>
+              <option value="archived">{t("admin.season.status.archived")}</option>
             </select>
           </Field>
         </div>
         <FormMessage message={message} />
-        <Submit pending={pending}>Crear temporada</Submit>
+        <Submit pending={pending}>{t("admin.season.form.submit")}</Submit>
       </form>
     </FormCard>
   );
@@ -390,6 +417,7 @@ function CompetitionForm({
   onSeasonChange: (id: string) => void;
   onCreated: (competition: LeagueCompetition) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
@@ -409,10 +437,13 @@ function CompetitionForm({
         }),
       );
       onCreated(competition);
-      setMessage({ kind: "ok", text: `Competencia “${competition.name}” creada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.competition.form.created", { name: competition.name }),
+      });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -421,15 +452,15 @@ function CompetitionForm({
   return (
     <FormCard
       testId="form-competition"
-      kicker="Paso 2"
-      title="Competencia"
-      description="Liga o división dentro de una temporada."
+      kicker={t("admin.form.step", { step: 2 })}
+      title={t("admin.competition.form.title")}
+      description={t("admin.competition.form.description")}
     >
       {seasons.length === 0 ? (
-        <Empty>Crea una temporada antes de añadir competencias.</Empty>
+        <Empty>{t("admin.competition.form.empty")}</Empty>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Temporada de la competencia" htmlFor="competition-season">
+          <Field label={t("admin.competition.form.season")} htmlFor="competition-season">
             <select
               id="competition-season"
               name="seasonId"
@@ -438,7 +469,7 @@ function CompetitionForm({
               onChange={(event) => onSeasonChange(event.target.value)}
               className={INPUT}
             >
-              <option value="">— Selecciona —</option>
+              <option value="">{t("admin.common.select")}</option>
               {seasons.map((season) => (
                 <option key={season.id} value={season.id}>
                   {season.name} ({season.year})
@@ -446,17 +477,17 @@ function CompetitionForm({
               ))}
             </select>
           </Field>
-          <Field label="Nombre de la competencia" htmlFor="competition-name">
-            <input id="competition-name" name="name" required maxLength={120} className={INPUT} placeholder="Liga Mayor" />
+          <Field label={t("admin.competition.form.name")} htmlFor="competition-name">
+            <input id="competition-name" name="name" required maxLength={120} className={INPUT} placeholder={t("admin.competition.form.namePlaceholder")} />
           </Field>
-          <Field label="Tipo de competencia" htmlFor="competition-kind">
+          <Field label={t("admin.competition.form.kind")} htmlFor="competition-kind">
             <select id="competition-kind" name="kind" defaultValue="league" className={INPUT}>
-              <option value="league">Liga</option>
-              <option value="division">División</option>
+              <option value="league">{t("admin.competition.kind.league")}</option>
+              <option value="division">{t("admin.competition.kind.division")}</option>
             </select>
           </Field>
           <FormMessage message={message} />
-          <Submit pending={pending}>Crear competencia</Submit>
+          <Submit pending={pending}>{t("admin.competition.form.submit")}</Submit>
         </form>
       )}
     </FormCard>
@@ -472,6 +503,7 @@ function TeamForm({
   organizationId: string;
   onCreated: (team: AdminTeam) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
@@ -494,10 +526,10 @@ function TeamForm({
         ),
       );
       onCreated(team);
-      setMessage({ kind: "ok", text: `Equipo “${team.name}” creado.` });
+      setMessage({ kind: "ok", text: t("admin.team.form.created", { name: team.name }) });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -506,22 +538,22 @@ function TeamForm({
   return (
     <FormCard
       testId="form-team"
-      kicker="Paso 3"
-      title="Equipo"
-      description="El club se crea una vez; después se inscribe en cada temporada."
+      kicker={t("admin.form.step", { step: 3 })}
+      title={t("admin.team.form.title")}
+      description={t("admin.team.form.description")}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Nombre del equipo" htmlFor="team-name">
-          <input id="team-name" name="name" required maxLength={120} className={INPUT} placeholder="Halcones" />
+        <Field label={t("admin.team.form.name")} htmlFor="team-name">
+          <input id="team-name" name="name" required maxLength={120} className={INPUT} placeholder={t("admin.team.form.namePlaceholder")} />
         </Field>
-        <Field label="Slug del equipo" htmlFor="team-slug" hint="Identificador estable en minúsculas, por ejemplo halcones.">
+        <Field label={t("admin.team.form.slug")} htmlFor="team-slug" hint={t("admin.team.form.slugHint")}>
           <input id="team-slug" name="slug" required maxLength={80} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" className={INPUT} placeholder="halcones" />
         </Field>
-        <Field label="Abreviatura" htmlFor="team-abbreviation" hint="Opcional, máximo 16 caracteres.">
+        <Field label={t("admin.team.form.abbreviation")} htmlFor="team-abbreviation" hint={t("admin.team.form.abbreviationHint")}>
           <input id="team-abbreviation" name="abbreviation" maxLength={16} className={INPUT} placeholder="HAL" />
         </Field>
         <FormMessage message={message} />
-        <Submit pending={pending}>Crear equipo</Submit>
+        <Submit pending={pending}>{t("admin.team.form.submit")}</Submit>
       </form>
     </FormCard>
   );
@@ -548,6 +580,7 @@ function TeamSeasonForm({
   onCompetitionChange: (id: string) => void;
   onCreated: (teamSeason: LeagueTeamSeason) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const ready = seasons.length > 0 && competitions.length > 0 && teamOptions.length > 0;
@@ -570,10 +603,13 @@ function TeamSeasonForm({
         }),
       );
       onCreated(teamSeason);
-      setMessage({ kind: "ok", text: `Inscripción “${teamSeason.name}” creada.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.teamSeason.form.created", { name: teamSeason.name }),
+      });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -582,19 +618,17 @@ function TeamSeasonForm({
   return (
     <FormCard
       testId="form-team-season"
-      kicker="Paso 4"
-      title="Equipo en temporada"
-      description="Inscribe un equipo en una competencia concreta."
+      kicker={t("admin.form.step", { step: 4 })}
+      title={t("admin.teamSeason.form.title")}
+      description={t("admin.teamSeason.form.description")}
     >
       {!ready ? (
-        <Empty>
-          Necesitas una temporada, una competencia y al menos un equipo. Crea los pasos 1–3.
-        </Empty>
+        <Empty>{t("admin.teamSeason.form.empty")}</Empty>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Equipo de la inscripción" htmlFor="team-season-team">
+          <Field label={t("admin.teamSeason.form.team")} htmlFor="team-season-team">
             <select id="team-season-team" name="teamId" required defaultValue="" className={INPUT}>
-              <option value="">— Selecciona —</option>
+              <option value="">{t("admin.common.select")}</option>
               {teamOptions.map((team) => (
                 <option key={team.id} value={team.id}>
                   {team.name}
@@ -603,7 +637,7 @@ function TeamSeasonForm({
             </select>
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Temporada de la inscripción" htmlFor="team-season-season">
+            <Field label={t("admin.teamSeason.form.season")} htmlFor="team-season-season">
               <select
                 id="team-season-season"
                 name="seasonId"
@@ -612,7 +646,7 @@ function TeamSeasonForm({
                 onChange={(event) => onSeasonChange(event.target.value)}
                 className={INPUT}
               >
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {seasons.map((season) => (
                   <option key={season.id} value={season.id}>
                     {season.name} ({season.year})
@@ -620,7 +654,7 @@ function TeamSeasonForm({
                 ))}
               </select>
             </Field>
-            <Field label="Competencia de la inscripción" htmlFor="team-season-competition">
+            <Field label={t("admin.teamSeason.form.competition")} htmlFor="team-season-competition">
               <select
                 id="team-season-competition"
                 name="competitionId"
@@ -629,7 +663,7 @@ function TeamSeasonForm({
                 onChange={(event) => onCompetitionChange(event.target.value)}
                 className={INPUT}
               >
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {competitions.map((competition) => (
                   <option key={competition.id} value={competition.id}>
                     {competition.name}
@@ -639,15 +673,15 @@ function TeamSeasonForm({
             </Field>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Nombre en la temporada" htmlFor="team-season-name" hint="Opcional; por defecto usa el del equipo.">
+            <Field label={t("admin.teamSeason.form.name")} htmlFor="team-season-name" hint={t("admin.teamSeason.form.nameHint")}>
               <input id="team-season-name" name="name" maxLength={120} className={INPUT} />
             </Field>
-            <Field label="Abreviatura en la temporada" htmlFor="team-season-abbreviation">
+            <Field label={t("admin.teamSeason.form.abbreviation")} htmlFor="team-season-abbreviation">
               <input id="team-season-abbreviation" name="abbreviation" maxLength={16} className={INPUT} />
             </Field>
           </div>
           <FormMessage message={message} />
-          <Submit pending={pending}>Inscribir equipo</Submit>
+          <Submit pending={pending}>{t("admin.teamSeason.form.submit")}</Submit>
         </form>
       )}
     </FormCard>
@@ -663,6 +697,7 @@ function PlayerForm({
   organizationId: string;
   onCreated: (player: AdminPlayer) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
@@ -686,11 +721,14 @@ function PlayerForm({
       onCreated(player);
       setMessage({
         kind: "ok",
-        text: `Jugador ${player.firstName} ${player.lastName} creado.`,
+        text: t("admin.player.form.created", {
+          firstName: player.firstName,
+          lastName: player.lastName,
+        }),
       });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -699,21 +737,21 @@ function PlayerForm({
   return (
     <FormCard
       testId="form-player"
-      kicker="Paso 5"
-      title="Jugador"
-      description="El jugador pertenece a la organización y luego entra en un roster."
+      kicker={t("admin.form.step", { step: 5 })}
+      title={t("admin.player.form.title")}
+      description={t("admin.player.form.description")}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Nombre del jugador" htmlFor="player-first-name">
-            <input id="player-first-name" name="firstName" required maxLength={120} className={INPUT} placeholder="Ana" />
+          <Field label={t("admin.player.form.firstName")} htmlFor="player-first-name">
+            <input id="player-first-name" name="firstName" required maxLength={120} className={INPUT} placeholder={t("admin.player.form.firstNamePlaceholder")} />
           </Field>
-          <Field label="Apellido del jugador" htmlFor="player-last-name">
-            <input id="player-last-name" name="lastName" required maxLength={120} className={INPUT} placeholder="Pérez" />
+          <Field label={t("admin.player.form.lastName")} htmlFor="player-last-name">
+            <input id="player-last-name" name="lastName" required maxLength={120} className={INPUT} placeholder={t("admin.player.form.lastNamePlaceholder")} />
           </Field>
         </div>
         <FormMessage message={message} />
-        <Submit pending={pending}>Crear jugador</Submit>
+        <Submit pending={pending}>{t("admin.player.form.submit")}</Submit>
       </form>
     </FormCard>
   );
@@ -730,6 +768,7 @@ function RosterForm({
   players: AdminPlayer[];
   onCreated: (entry: LeagueRosterEntry) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const ready = teamSeasons.length > 0 && players.length > 0;
@@ -753,11 +792,13 @@ function RosterForm({
       onCreated(entry);
       setMessage({
         kind: "ok",
-        text: `Roster: ${entry.firstName} ${entry.lastName} añadido.`,
+        text: t("admin.roster.form.created", {
+          name: `${entry.firstName} ${entry.lastName}`,
+        }),
       });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -766,20 +807,17 @@ function RosterForm({
   return (
     <FormCard
       testId="form-roster"
-      kicker="Paso 6"
-      title="Entrada de roster"
-      description="Asigna un jugador creado en esta sesión al equipo de la competencia seleccionada."
+      kicker={t("admin.form.step", { step: 6 })}
+      title={t("admin.roster.form.title")}
+      description={t("admin.roster.form.description")}
     >
       {!ready ? (
-        <Empty>
-          Necesitas una inscripción de equipo en la competencia seleccionada y un jugador creado
-          en esta sesión.
-        </Empty>
+        <Empty>{t("admin.roster.form.empty")}</Empty>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Equipo en temporada" htmlFor="roster-team-season">
+          <Field label={t("admin.roster.form.teamSeason")} htmlFor="roster-team-season">
             <select id="roster-team-season" name="teamSeasonId" required defaultValue="" className={INPUT}>
-              <option value="">— Selecciona —</option>
+              <option value="">{t("admin.common.select")}</option>
               {teamSeasons.map((teamSeason) => (
                 <option key={teamSeason.id} value={teamSeason.id}>
                   {teamSeason.name}
@@ -787,9 +825,9 @@ function RosterForm({
               ))}
             </select>
           </Field>
-          <Field label="Jugador creado" htmlFor="roster-player">
+          <Field label={t("admin.roster.form.player")} htmlFor="roster-player">
             <select id="roster-player" name="playerId" required defaultValue="" className={INPUT}>
-              <option value="">— Selecciona —</option>
+              <option value="">{t("admin.common.select")}</option>
               {players.map((player) => (
                 <option key={player.id} value={player.id}>
                   {player.firstName} {player.lastName}
@@ -798,15 +836,15 @@ function RosterForm({
             </select>
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Dorsal" htmlFor="roster-jersey">
+            <Field label={t("admin.roster.form.jersey")} htmlFor="roster-jersey">
               <input id="roster-jersey" name="jersey" maxLength={8} className={INPUT} placeholder="27" />
             </Field>
-            <Field label="Posición" htmlFor="roster-position">
+            <Field label={t("admin.roster.form.position")} htmlFor="roster-position">
               <input id="roster-position" name="primaryPosition" maxLength={16} className={INPUT} placeholder="CF" />
             </Field>
           </div>
           <FormMessage message={message} />
-          <Submit pending={pending}>Añadir al roster</Submit>
+          <Submit pending={pending}>{t("admin.roster.form.submit")}</Submit>
         </form>
       )}
     </FormCard>
@@ -834,6 +872,7 @@ function GameForm({
   onCompetitionChange: (id: string) => void;
   onCreated: (game: LeagueGame) => void;
 }) {
+  const { t } = useI18n();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const ready = competitions.length > 0 && teamSeasons.length >= 2;
@@ -857,10 +896,16 @@ function GameForm({
         }),
       );
       onCreated(game);
-      setMessage({ kind: "ok", text: `Juego ${game.homeTeam} vs ${game.awayTeam} programado.` });
+      setMessage({
+        kind: "ok",
+        text: t("admin.game.form.created", {
+          home: game.homeTeam,
+          away: game.awayTeam,
+        }),
+      });
       form.reset();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -869,18 +914,16 @@ function GameForm({
   return (
     <FormCard
       testId="form-game"
-      kicker="Paso 7"
-      title="Juego programado"
-      description="Crea el juego en el catálogo; el acta se abre desde el scorer."
+      kicker={t("admin.form.step", { step: 7 })}
+      title={t("admin.game.form.title")}
+      description={t("admin.game.form.description")}
     >
       {!ready ? (
-        <Empty>
-          Necesitas una competencia con al menos dos equipos inscritos. Completa los pasos 1–4.
-        </Empty>
+        <Empty>{t("admin.game.form.empty")}</Empty>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Temporada del juego" htmlFor="game-season">
+            <Field label={t("admin.game.form.season")} htmlFor="game-season">
               <select
                 id="game-season"
                 name="seasonId"
@@ -889,7 +932,7 @@ function GameForm({
                 onChange={(event) => onSeasonChange(event.target.value)}
                 className={INPUT}
               >
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {seasons.map((season) => (
                   <option key={season.id} value={season.id}>
                     {season.name} ({season.year})
@@ -897,7 +940,7 @@ function GameForm({
                 ))}
               </select>
             </Field>
-            <Field label="Competencia del juego" htmlFor="game-competition">
+            <Field label={t("admin.game.form.competition")} htmlFor="game-competition">
               <select
                 id="game-competition"
                 name="competitionId"
@@ -906,7 +949,7 @@ function GameForm({
                 onChange={(event) => onCompetitionChange(event.target.value)}
                 className={INPUT}
               >
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {competitions.map((competition) => (
                   <option key={competition.id} value={competition.id}>
                     {competition.name}
@@ -916,9 +959,9 @@ function GameForm({
             </Field>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Equipo local" htmlFor="game-home">
+            <Field label={t("admin.game.form.home")} htmlFor="game-home">
               <select id="game-home" name="homeTeamSeasonId" required defaultValue="" className={INPUT}>
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {teamSeasons.map((teamSeason) => (
                   <option key={teamSeason.id} value={teamSeason.id}>
                     {teamSeason.name}
@@ -926,9 +969,9 @@ function GameForm({
                 ))}
               </select>
             </Field>
-            <Field label="Equipo visitante" htmlFor="game-away">
+            <Field label={t("admin.game.form.away")} htmlFor="game-away">
               <select id="game-away" name="awayTeamSeasonId" required defaultValue="" className={INPUT}>
-                <option value="">— Selecciona —</option>
+                <option value="">{t("admin.common.select")}</option>
                 {teamSeasons.map((teamSeason) => (
                   <option key={teamSeason.id} value={teamSeason.id}>
                     {teamSeason.name}
@@ -938,15 +981,15 @@ function GameForm({
             </Field>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Inicio programado" htmlFor="game-start">
+            <Field label={t("admin.game.form.start")} htmlFor="game-start">
               <input id="game-start" name="scheduledStart" type="datetime-local" className={INPUT} />
             </Field>
-            <Field label="Sede" htmlFor="game-venue">
-              <input id="game-venue" name="venue" maxLength={200} className={INPUT} placeholder="Parque Central" />
+            <Field label={t("admin.game.form.venue")} htmlFor="game-venue">
+              <input id="game-venue" name="venue" maxLength={200} className={INPUT} placeholder={t("admin.game.form.venuePlaceholder")} />
             </Field>
           </div>
           <FormMessage message={message} />
-          <Submit pending={pending}>Programar juego</Submit>
+          <Submit pending={pending}>{t("admin.game.form.submit")}</Submit>
         </form>
       )}
     </FormCard>
@@ -967,6 +1010,7 @@ function GameRow({
   game: LeagueGame;
   onChanged: () => void;
 }) {
+  const { locale, t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -1001,10 +1045,10 @@ function GameRow({
         gameReschedulePayload({ scheduledStart, venue }),
       );
       setEditing(false);
-      setMessage({ kind: "ok", text: "Juego reprogramado." });
+      setMessage({ kind: "ok", text: t("admin.game.row.rescheduled") });
       onChanged();
     } catch (error) {
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({ kind: "error", text: errorText(error, t) });
     } finally {
       setPending(false);
     }
@@ -1019,7 +1063,13 @@ function GameRow({
       onChanged();
     } catch (error) {
       setConfirming(false);
-      setMessage({ kind: "error", text: errorText(error) });
+      setMessage({
+        kind: "error",
+        text:
+          error instanceof AdminApiError && error.status === 409
+            ? gameDeleteErrorMessage(error.detail, t)
+            : errorText(error, t),
+      });
     } finally {
       setPending(false);
     }
@@ -1038,7 +1088,11 @@ function GameRow({
             {game.awayTeam} @ {game.homeTeam}
           </div>
           <div className="mt-0.5 font-label-caps text-label-caps uppercase text-ink-muted">
-            {[gameStatusLabel(game.status), formatTimestamp(game.scheduledStart), game.venue]
+            {[
+              gameStatusLabel(game.status, t),
+              formatTimestamp(game.scheduledStart, LOCALE_TAG[locale]),
+              game.venue,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </div>
@@ -1048,15 +1102,15 @@ function GameRow({
         </div>
         <div className="flex flex-wrap gap-2 md:shrink-0">
           <Link href={scoreGamePath(game.id)} className={SMALL_BUTTON}>
-            Anotar
+            {t("admin.game.row.score")}
           </Link>
           {scheduled && !editing && !confirming ? (
             <>
               <button type="button" className={SMALL_BUTTON} onClick={beginEdit}>
-                Reprogramar
+                {t("admin.game.row.reschedule")}
               </button>
               <button type="button" className={SMALL_DANGER} onClick={beginCancel}>
-                Cancelar
+                {t("admin.game.row.cancel")}
               </button>
             </>
           ) : null}
@@ -1066,7 +1120,7 @@ function GameRow({
       {editing ? (
         <form onSubmit={handleReschedule} className="mt-3 border-t border-line pt-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Nuevo inicio" htmlFor={`game-${game.id}-start`}>
+            <Field label={t("admin.game.row.newStart")} htmlFor={`game-${game.id}-start`}>
               <input
                 id={`game-${game.id}-start`}
                 type="datetime-local"
@@ -1077,20 +1131,20 @@ function GameRow({
                 className={INPUT}
               />
             </Field>
-            <Field label="Nueva sede" htmlFor={`game-${game.id}-venue`}>
+            <Field label={t("admin.game.row.newVenue")} htmlFor={`game-${game.id}-venue`}>
               <input
                 id={`game-${game.id}-venue`}
                 maxLength={200}
                 value={venue}
                 onChange={(event) => setVenue(event.target.value)}
                 className={INPUT}
-                placeholder="Parque Central"
+                placeholder={t("admin.game.row.venuePlaceholder")}
               />
             </Field>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="submit" disabled={pending} className={SMALL_BUTTON}>
-              {pending ? "Guardando…" : "Guardar cambios"}
+              {pending ? t("admin.common.saving") : t("admin.common.saveChanges")}
             </button>
             <button
               type="button"
@@ -1101,7 +1155,7 @@ function GameRow({
                 setMessage(null);
               }}
             >
-              Descartar
+              {t("admin.common.discard")}
             </button>
           </div>
         </form>
@@ -1113,7 +1167,7 @@ function GameRow({
           className="mt-3 border-l-4 border-accent bg-accent-soft px-3 py-2"
         >
           <p className="font-body text-body-sm text-ink">
-            ¿Cancelar este juego? Se elimina del calendario y no se puede deshacer.
+            {t("admin.game.row.cancelConfirm")}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -1122,7 +1176,9 @@ function GameRow({
               className={SMALL_DANGER}
               onClick={() => void handleCancel()}
             >
-              {pending ? "Cancelando…" : "Sí, cancelar juego"}
+              {pending
+                ? t("admin.game.row.cancelling")
+                : t("admin.game.row.cancelYes")}
             </button>
             <button
               type="button"
@@ -1130,7 +1186,7 @@ function GameRow({
               className={SMALL_BUTTON}
               onClick={() => setConfirming(false)}
             >
-              No
+              {t("admin.common.no")}
             </button>
           </div>
         </div>
@@ -1149,6 +1205,7 @@ function GameRow({
 // Console
 
 export function AdminConsole() {
+  const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>("booting");
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AdminUser | null>(null);
@@ -1201,7 +1258,7 @@ export function AdminConsole() {
         if (error instanceof AdminApiError && error.status === 401) {
           window.localStorage.removeItem(ADMIN_TOKEN_KEY);
         }
-        setBootError(errorText(error));
+        setBootError(errorText(error, t));
         setPhase("login");
       });
     return () => {
@@ -1252,7 +1309,7 @@ export function AdminConsole() {
         );
       })
       .catch((error: unknown) => {
-        if (!cancelled) setLoadError(errorText(error));
+        if (!cancelled) setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1272,7 +1329,7 @@ export function AdminConsole() {
         setPlayers(playerRows);
       })
       .catch((error: unknown) => {
-        if (!cancelled) setLoadError(errorText(error));
+        if (!cancelled) setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1299,7 +1356,7 @@ export function AdminConsole() {
         if (cancelled) return;
         setCompetitions([]);
         setSelectedCompetitionId(null);
-        setLoadError(errorText(error));
+        setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1319,7 +1376,7 @@ export function AdminConsole() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setTeamSeasons([]);
-        setLoadError(errorText(error));
+        setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1344,7 +1401,7 @@ export function AdminConsole() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setRosters({});
-        setLoadError(errorText(error));
+        setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1364,7 +1421,7 @@ export function AdminConsole() {
       .catch((error: unknown) => {
         if (cancelled) return;
         setGames([]);
-        setLoadError(errorText(error));
+        setLoadError(errorText(error, t));
       });
     return () => {
       cancelled = true;
@@ -1420,7 +1477,7 @@ export function AdminConsole() {
           : (rows.find((row) => row.status === "active")?.id ?? rows[0]?.id ?? null);
       setSelectedSeasonId(next);
     } catch (error) {
-      setLoadError(errorText(error));
+      setLoadError(errorText(error, t));
     }
   }
 
@@ -1434,7 +1491,7 @@ export function AdminConsole() {
           : (rows[0]?.id ?? null);
       setSelectedCompetitionId(next);
     } catch (error) {
-      setLoadError(errorText(error));
+      setLoadError(errorText(error, t));
     }
   }
 
@@ -1443,7 +1500,7 @@ export function AdminConsole() {
       setTeamSeasons(await listTeamSeasons(competitionId));
       setRosterReload((value) => value + 1);
     } catch (error) {
-      setLoadError(errorText(error));
+      setLoadError(errorText(error, t));
     }
   }
 
@@ -1492,14 +1549,14 @@ export function AdminConsole() {
       }
       setGames(await listGames(nextSeason));
     } catch (error) {
-      setLoadError(errorText(error));
+      setLoadError(errorText(error, t));
     }
   }
 
   if (phase === "booting") {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 py-16 md:px-8">
-        <p className="font-body text-body-md text-ink-muted">Comprobando sesión…</p>
+        <p className="font-body text-body-md text-ink-muted">{t("admin.session.checking")}</p>
       </div>
     );
   }
@@ -1528,24 +1585,23 @@ export function AdminConsole() {
         <div className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-accent px-2 py-1 font-label-caps text-label-caps uppercase text-band-ink">
-              Consola de liga
+              {t("admin.console.badge")}
             </span>
             <span className="font-label-caps text-label-caps uppercase text-band-muted">
               org_admin · {user?.email}
             </span>
           </div>
           <h1 className="mt-4 font-display text-display-hero-mobile uppercase sm:text-display-hero">
-            Administración
+            {t("admin.console.title")}
           </h1>
           <p className="mt-4 max-w-3xl font-body text-body-md text-band-muted">
-            Alta guiada del catálogo: temporada, competencia, equipo, inscripción, jugador, roster
-            y juego programado. Las lecturas son públicas; cada escritura usa tu sesión Bearer.
+            {t("admin.console.description")}
           </p>
           <div className="mt-6 flex flex-wrap items-end gap-4">
             {orgMemberships.length > 1 ? (
               <label className="flex flex-col gap-1.5">
                 <span className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Organización
+                  {t("admin.console.organization")}
                 </span>
                 <select
                   value={organizationId ?? ""}
@@ -1563,7 +1619,7 @@ export function AdminConsole() {
             ) : (
               <div>
                 <div className="font-label-caps text-label-caps uppercase text-band-muted">
-                  Organización
+                  {t("admin.console.organization")}
                 </div>
                 <div className="mt-1 font-body text-body-md text-band-ink">
                   {organization?.name ?? organizationId ?? "—"}
@@ -1572,13 +1628,13 @@ export function AdminConsole() {
             )}
             <div>
               <div className="font-label-caps text-label-caps uppercase text-band-muted">
-                Temporadas
+                {t("admin.console.seasons")}
               </div>
               <div className="mt-1 font-tabular-stats text-tabular-stats">{seasons.length}</div>
             </div>
             <div>
               <div className="font-label-caps text-label-caps uppercase text-band-muted">
-                Competencias
+                {t("admin.console.competitions")}
               </div>
               <div className="mt-1 font-tabular-stats text-tabular-stats">
                 {competitions.length}
@@ -1586,7 +1642,7 @@ export function AdminConsole() {
             </div>
             <div>
               <div className="font-label-caps text-label-caps uppercase text-band-muted">
-                Inscripciones
+                {t("admin.console.enrollments")}
               </div>
               <div className="mt-1 font-tabular-stats text-tabular-stats">
                 {teamSeasons.length}
@@ -1596,14 +1652,14 @@ export function AdminConsole() {
               href="/admin/users"
               className="ml-auto inline-flex min-h-12 items-center border border-band-muted px-4 font-label-caps text-label-caps uppercase text-band-ink transition-colors hover:border-gold"
             >
-              Usuarios y permisos
+              {t("admin.console.usersLink")}
             </Link>
             <button
               type="button"
               onClick={() => void handleLogout()}
               className="min-h-12 border border-band-muted px-4 font-label-caps text-label-caps uppercase text-band-ink transition-colors hover:border-gold"
             >
-              Cerrar sesión
+              {t("admin.console.logout")}
             </button>
           </div>
         </div>
@@ -1775,11 +1831,11 @@ export function AdminConsole() {
                 className="border border-line-strong bg-raised p-5 md:p-6 xl:col-span-2"
               >
                 <h2 className="font-display text-headline-sm uppercase text-ink">
-                  Juegos de la temporada
+                  {t("admin.games.title")}
                 </h2>
                 {games.length === 0 ? (
                   <div className="mt-4">
-                    <Empty>Todavía no hay juegos en esta temporada.</Empty>
+                    <Empty>{t("admin.games.empty")}</Empty>
                   </div>
                 ) : (
                   <ul className="mt-4">

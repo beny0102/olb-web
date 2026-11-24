@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import { OutcomePad } from "@/components/scorer/outcome-pad";
 import { PitchPad } from "@/components/scorer/pitch-pad";
 import { Scoreboard } from "@/components/scorer/scoreboard";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
 import {
   ApiError,
+  apiErrorLabel,
   createProposal,
   getGame,
   getGameState,
@@ -20,7 +22,6 @@ import type { GameState } from "@/lib/scorer/fold";
 import type { OutcomeCode } from "@/lib/scorer/scoring";
 
 const NAME_KEY = "olb-scorer-verifier-name";
-const DEFAULT_AUTHOR = "Verificador";
 
 const primaryButton =
   "inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band";
@@ -32,18 +33,15 @@ function isFinished(status: string): boolean {
   return status === "final" || status === "forfeit" || status === "suspended";
 }
 
-function messageFor(caught: unknown): string {
-  if (caught instanceof ApiError) return caught.message;
-  return "No pudimos enviar la propuesta. Inténtalo de nuevo.";
-}
-
 /**
  * The spotter's page: it reads the API projection, never the local log, and
  * every tap becomes a proposal the writer must accept before it is game data.
  */
 export default function VerifierPage() {
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
+  const defaultAuthor = t("scorer.verify.defaultAuthor");
 
   const [game, setGame] = useState<ApiGame | null>(null);
   const [state, setState] = useState<GameState | null>(null);
@@ -51,11 +49,15 @@ export default function VerifierPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [author, setAuthor] = useState(DEFAULT_AUTHOR);
+  const [author, setAuthor] = useState(defaultAuthor);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [showOutcomes, setShowOutcomes] = useState(false);
   const sentTimer = useRef<number | null>(null);
+
+  function messageFor(caught: unknown): string {
+    return apiErrorLabel(caught, t) ?? t("scorer.verify.sendError");
+  }
 
   useEffect(() => {
     const stored = window.localStorage.getItem(NAME_KEY);
@@ -101,7 +103,9 @@ export default function VerifierPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, attempt]);
+    // `messageFor` closes over the current translator.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, attempt, t]);
 
   useEffect(() => {
     if (!id || notFound) return;
@@ -141,7 +145,7 @@ export default function VerifierPage() {
     setError(null);
 
     try {
-      await createProposal(game.id, payload, author.trim() || DEFAULT_AUTHOR);
+      await createProposal(game.id, payload, author.trim() || defaultAuthor);
       setSent(true);
       if (sentTimer.current !== null) window.clearTimeout(sentTimer.current);
       sentTimer.current = window.setTimeout(() => setSent(false), 2000);
@@ -161,9 +165,14 @@ export default function VerifierPage() {
 
   if (loading) {
     return (
-      <ScorerShell title="Verificador" backHref="/score" backLabel="Inicio" gameId={id || undefined}>
+      <ScorerShell
+        title={t("scorer.verify.title")}
+        backHref="/score"
+        backLabel={t("scorer.verify.home")}
+        gameId={id || undefined}
+      >
         <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
-          Abriendo el juego…
+          {t("scorer.verify.loading")}
         </p>
       </ScorerShell>
     );
@@ -171,13 +180,18 @@ export default function VerifierPage() {
 
   if (notFound) {
     return (
-      <ScorerShell title="Verificador" backHref="/score" backLabel="Inicio" gameId={id || undefined}>
+      <ScorerShell
+        title={t("scorer.verify.title")}
+        backHref="/score"
+        backLabel={t("scorer.verify.home")}
+        gameId={id || undefined}
+      >
         <div className="border border-line-strong bg-raised px-space-md py-space-md">
           <p className="font-display text-headline-sm text-ink">
-            El anotador aún no ha sincronizado este juego
+            {t("scorer.verify.notSyncedTitle")}
           </p>
           <p className="mt-space-xs font-body text-body-md text-ink-muted">
-            Abre el enlace cuando el anotador haya subido el inicio del juego.
+            {t("scorer.verify.notSyncedBody")}
           </p>
           <div className="mt-space-md flex flex-wrap gap-space-sm">
             <button
@@ -185,10 +199,10 @@ export default function VerifierPage() {
               className={primaryButton}
               onClick={() => setAttempt((current) => current + 1)}
             >
-              Reintentar
+              {t("common.retry")}
             </button>
             <Link href="/score" className={secondaryButton}>
-              Volver
+              {t("common.back")}
             </Link>
           </div>
         </div>
@@ -198,10 +212,15 @@ export default function VerifierPage() {
 
   if (!game || !state) {
     return (
-      <ScorerShell title="Verificador" backHref="/score" backLabel="Inicio" gameId={id || undefined}>
+      <ScorerShell
+        title={t("scorer.verify.title")}
+        backHref="/score"
+        backLabel={t("scorer.verify.home")}
+        gameId={id || undefined}
+      >
         <div className="border border-line-strong bg-raised px-space-md py-space-md">
           <p className="font-display text-headline-sm text-ink">
-            {error ?? "No pudimos abrir ese juego."}
+            {error ?? t("scorer.verify.openError")}
           </p>
           <div className="mt-space-md flex flex-wrap gap-space-sm">
             <button
@@ -209,10 +228,10 @@ export default function VerifierPage() {
               className={primaryButton}
               onClick={() => setAttempt((current) => current + 1)}
             >
-              Reintentar
+              {t("common.retry")}
             </button>
             <Link href="/score" className={secondaryButton}>
-              Volver
+              {t("common.back")}
             </Link>
           </div>
         </div>
@@ -220,15 +239,17 @@ export default function VerifierPage() {
     );
   }
 
-  const half = state.half === "top" ? "Alta" : "Baja";
-  const subtitle = closed ? "Juego cerrado" : `Modo verificador · Entrada ${state.inning} · ${half}`;
+  const half = t(state.half === "top" ? "scorer.half.top" : "scorer.half.bottom");
+  const subtitle = closed
+    ? t("scorer.verify.closed")
+    : t("scorer.verify.subtitle", { inning: state.inning, half });
 
   return (
     <ScorerShell
       title={`${game.awayTeam} @ ${game.homeTeam}`}
       subtitle={subtitle}
       backHref="/score"
-      backLabel="Inicio"
+      backLabel={t("scorer.verify.home")}
       gameId={game.id}
     >
       <div className="space-y-space-md">
@@ -254,7 +275,7 @@ export default function VerifierPage() {
             htmlFor="verifier-name"
             className="font-label-caps text-label-caps uppercase text-ink-muted"
           >
-            Tu nombre
+            {t("scorer.verify.yourName")}
           </label>
           <input
             id="verifier-name"
@@ -272,11 +293,11 @@ export default function VerifierPage() {
             role="status"
             className="border-l-4 border-accent bg-accent-soft px-space-sm py-space-sm font-display text-headline-sm text-ink"
           >
-            Juego cerrado
+            {t("scorer.verify.closed")}
           </p>
         ) : (
           <p className="font-body text-body-sm text-ink-muted">
-            Tus propuestas no cambian el marcador hasta que el anotador las acepte.
+            {t("scorer.verify.notAccepted")}
           </p>
         )}
 
@@ -285,7 +306,7 @@ export default function VerifierPage() {
             role="status"
             className="border-l-4 border-gold bg-surface-low px-space-sm py-space-sm font-body text-body-md text-ink"
           >
-            Propuesta enviada
+            {t("scorer.verify.sent")}
           </p>
         ) : null}
 
@@ -310,10 +331,10 @@ export default function VerifierPage() {
 
         <div className="flex flex-wrap gap-space-sm">
           <Link href="/score" className={secondaryButton}>
-            Volver
+            {t("common.back")}
           </Link>
           <a href={`${VIEWER_URL}/score/${game.id}`} className={secondaryButton}>
-            Ver en el visor
+            {t("scorer.verify.viewInViewer")}
           </a>
         </div>
       </div>

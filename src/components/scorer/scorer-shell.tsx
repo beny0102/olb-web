@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useI18n } from "@/components/i18n-provider";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { SessionBadge } from "./session-badge";
 import { SyncPill } from "./sync-pill";
 
@@ -23,13 +27,15 @@ export function ScorerShell({
   title,
   subtitle,
   backHref,
-  backLabel = "Atrás",
+  backLabel,
   actions,
   gameId,
   hideSync = false,
   wide = false,
   children,
 }: ScorerShellProps) {
+  const { t } = useI18n();
+
   return (
     <div className="portal-shell min-h-dvh bg-surface">
       <main
@@ -43,7 +49,7 @@ export function ScorerShell({
               href={backHref}
               className="mb-space-sm inline-flex min-h-12 items-center font-label-caps text-label-caps uppercase text-ink-muted hover:text-accent"
             >
-              ← {backLabel}
+              ← {backLabel ?? t("common.back")}
             </Link>
           ) : null}
           <div className="flex flex-wrap items-end justify-between gap-space-md">
@@ -57,6 +63,7 @@ export function ScorerShell({
             </div>
             <div className="flex flex-wrap items-center justify-end gap-space-sm">
               {actions}
+              <LocaleSwitcher />
               <SessionBadge />
             </div>
           </div>

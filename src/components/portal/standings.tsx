@@ -2,12 +2,14 @@ import Link from "next/link";
 import { formatPct } from "@/lib/format";
 import { teamSlug, visibleStandingGroups } from "@/lib/league";
 import type { LeagueStandingGroup } from "@/lib/types";
+import { getI18n } from "@/lib/i18n/server";
 import { SectionHeader } from "./primitives";
 
-export function PortalStandings({ groups }: { groups: readonly LeagueStandingGroup[] }) {
+export async function PortalStandings({ groups }: { groups: readonly LeagueStandingGroup[] }) {
   // A one-club table cannot rank anybody; that group is omitted entirely.
   const tables = visibleStandingGroups(groups);
   if (tables.length === 0) return null;
+  const { t } = await getI18n();
 
   const finishedGames = Math.round(
     tables.reduce(
@@ -21,17 +23,18 @@ export function PortalStandings({ groups }: { groups: readonly LeagueStandingGro
       <div className="mx-auto w-full max-w-[1440px] px-4 md:px-8">
         <SectionHeader
           id="posiciones-title"
-          kicker="Clasificación oficial"
-          title={tables.length === 1 ? "Tabla de posiciones" : "Posiciones por competencia"}
+          kicker={t("portal.standings.kicker")}
+          title={tables.length === 1 ? t("portal.standings.title") : t("portal.standings.titlePlural")}
           action={
             <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-              {finishedGames} {finishedGames === 1 ? "juego finalizado" : "juegos finalizados"}
+              {finishedGames === 1
+                ? t("portal.standings.finishedOne", { count: finishedGames })
+                : t("portal.standings.finishedOther", { count: finishedGames })}
             </span>
           }
         />
         <p className="mb-3 max-w-3xl font-body text-body-sm text-ink-muted">
-          Solo cuentan los juegos con resultado final en el acta. G y P son juegos ganados y
-          perdidos; CF y CC, carreras anotadas y recibidas.
+          {t("portal.standings.note")}
         </p>
 
         <div className="space-y-6">
@@ -43,38 +46,40 @@ export function PortalStandings({ groups }: { groups: readonly LeagueStandingGro
                     {group.competitionName}
                   </h3>
                   <span className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    {group.teams.length} equipos
+                    {t("portal.standings.teams", { count: group.teams.length })}
                   </span>
                 </div>
               ) : null}
 
               <p className="mb-2 font-label-caps text-label-caps uppercase text-ink-muted md:hidden">
-                Desliza para ver la tabla completa →
+                {t("portal.common.mobileTableHint")}
               </p>
               <div className="overflow-x-auto border border-line-strong bg-raised">
                 <table className="w-full min-w-[38rem] border-collapse text-left">
                   <caption className="sr-only">
-                    Tabla de posiciones de {group.competitionName || "la liga"}
+                    {t("portal.standings.caption", {
+                      competition: group.competitionName || t("portal.standings.leagueFallback"),
+                    })}
                   </caption>
                   <thead>
                     <tr className="border-b-2 border-band bg-table-head font-label-caps text-label-caps uppercase text-ink-muted">
                       <th scope="col" className="px-3 py-2">
-                        Equipo
+                        {t("portal.standings.colTeam")}
                       </th>
                       <th scope="col" className="px-3 py-2 text-right">
-                        G
+                        {t("portal.standings.colW")}
                       </th>
                       <th scope="col" className="px-3 py-2 text-right">
-                        P
+                        {t("portal.standings.colL")}
                       </th>
                       <th scope="col" className="px-3 py-2 text-right">
-                        CF
+                        {t("portal.standings.colRS")}
                       </th>
                       <th scope="col" className="px-3 py-2 text-right">
-                        CC
+                        {t("portal.standings.colRA")}
                       </th>
                       <th scope="col" className="px-3 py-2 text-right">
-                        Pct
+                        {t("portal.standings.colPct")}
                       </th>
                     </tr>
                   </thead>

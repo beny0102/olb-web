@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/components/i18n-provider";
 import type { Membership } from "@/lib/scorer/auth";
 import { primaryMembership, roleLabel } from "@/lib/scorer/roles";
 import { useAuth } from "./auth-provider";
@@ -36,12 +37,13 @@ export function ReadOnlyPanel({
   scoreline,
   statusLabel,
 }: ReadOnlyPanelProps) {
+  const { t } = useI18n();
   const router = useRouter();
   const { logout } = useAuth();
   const [leaving, setLeaving] = useState(false);
 
   const membership = primaryMembership(memberships);
-  const role = membership ? roleLabel(membership.role) : null;
+  const role = membership ? roleLabel(membership.role, t) : null;
 
   async function handleLogout(): Promise<void> {
     setLeaving(true);
@@ -55,7 +57,7 @@ export function ReadOnlyPanel({
 
   return (
     <section className="border border-line-strong bg-raised px-space-md py-space-md">
-      <h2 className="font-display text-headline-sm text-ink">Modo solo lectura</h2>
+      <h2 className="font-display text-headline-sm text-ink">{t("scorer.readOnly.title")}</h2>
 
       {statusLabel ? (
         <p className="mt-space-xs font-label-caps text-label-caps uppercase text-ink-muted">
@@ -70,13 +72,13 @@ export function ReadOnlyPanel({
       ) : null}
 
       <p className="mt-space-sm font-body text-body-md text-ink">
-        {role ? `Tu rol es ${role}` : "Tu cuenta no tiene un rol de anotación"}
+        {role
+          ? t("scorer.readOnly.yourRole", { role })
+          : t("scorer.readOnly.noRole")}
       </p>
 
       <p className="mt-space-xs font-body text-body-md text-ink-muted">
-        Puedes ver el juego y enviar propuestas, pero no anotar ni sincronizar
-        jugadas. Entra con un usuario Anotador, Admin de equipo o Admin de liga
-        para anotar.
+        {t("scorer.readOnly.explanation")}
       </p>
 
       {pendingPlays > 0 ? (
@@ -84,15 +86,18 @@ export function ReadOnlyPanel({
           role="status"
           className="mt-space-sm border-l-4 border-gold bg-surface-low px-space-sm py-space-sm font-body text-body-sm text-ink"
         >
-          {pendingPlays === 1
-            ? "Tienes 1 jugada local que no se enviará con este rol."
-            : `Tienes ${pendingPlays} jugadas locales que no se enviarán con este rol.`}
+          {t(
+            pendingPlays === 1
+              ? "scorer.readOnly.pending.one"
+              : "scorer.readOnly.pending.other",
+            { count: pendingPlays },
+          )}
         </p>
       ) : null}
 
       <div className="mt-space-md flex flex-wrap gap-space-sm">
         <Link href={`/score/${gameId}/verify`} className={primaryButton}>
-          Ir al modo verificador
+          {t("scorer.readOnly.verify")}
         </Link>
         <button
           type="button"
@@ -100,7 +105,7 @@ export function ReadOnlyPanel({
           disabled={leaving}
           className={secondaryButton}
         >
-          {leaving ? "Saliendo…" : "Salir"}
+          {leaving ? t("scorer.session.leaving") : t("scorer.session.logout")}
         </button>
       </div>
     </section>

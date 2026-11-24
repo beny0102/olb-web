@@ -4,6 +4,10 @@
  * testable in node.
  */
 
+import { createTranslator, type Locale, type Translate } from "./i18n";
+
+const es = createTranslator("es");
+
 export const LEAGUE_BUNDLE_FORMAT = "olb.league/1";
 export const ONBOARDING_DISMISSED_KEY = "olb.admin.onboarding.dismissed";
 
@@ -179,27 +183,30 @@ export interface LeagueBundleParseResult {
 }
 
 /** Validates enough of the bundle to show its metadata before sending it. */
-export function parseLeagueBundleText(text: string): LeagueBundleParseResult {
+export function parseLeagueBundleText(
+  text: string,
+  t: Translate = es,
+): LeagueBundleParseResult {
   if (text.trim().length === 0) {
-    return { bundle: null, error: "El archivo está vacío." };
+    return { bundle: null, error: t("admin.transfer.error.bundleEmpty") };
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(text) as unknown;
   } catch {
-    return { bundle: null, error: "El archivo no es un JSON válido." };
+    return { bundle: null, error: t("admin.transfer.error.bundleJson") };
   }
 
   if (!isRecord(payload)) {
-    return { bundle: null, error: "El archivo no contiene un paquete de liga." };
+    return { bundle: null, error: t("admin.transfer.error.bundleNotLeague") };
   }
 
   const format = stringOf(payload.format);
   if (format !== LEAGUE_BUNDLE_FORMAT) {
     return {
       bundle: null,
-      error: `El archivo no es un paquete de liga OLB (se esperaba ${LEAGUE_BUNDLE_FORMAT}).`,
+      error: t("admin.transfer.error.bundleFormat", { format: LEAGUE_BUNDLE_FORMAT }),
     };
   }
 
@@ -208,23 +215,26 @@ export function parseLeagueBundleText(text: string): LeagueBundleParseResult {
   if (slug.length === 0) {
     return {
       bundle: null,
-      error: "El paquete no indica la organización de origen.",
+      error: t("admin.transfer.error.bundleOrganization"),
     };
   }
 
   return { bundle: payload as unknown as LeagueBundle, error: null };
 }
 
-/** Human readable file size using Spanish decimal comma. */
-export function formatFileSize(bytes: number): string {
+/** Human readable file size in the active locale. */
+export function formatFileSize(bytes: number, locale: Locale = "es"): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const decimal = locale === "en" ? "." : ",";
+  const number = (value: number, digits: number) =>
+    value.toFixed(digits).replace(".", decimal);
   const kilobytes = bytes / 1024;
   if (kilobytes < 1024) {
-    return `${kilobytes.toFixed(kilobytes < 10 ? 1 : 0).replace(".", ",")} kB`;
+    return `${number(kilobytes, kilobytes < 10 ? 1 : 0)} kB`;
   }
   const megabytes = kilobytes / 1024;
-  return `${megabytes.toFixed(megabytes < 10 ? 1 : 0).replace(".", ",")} MB`;
+  return `${number(megabytes, megabytes < 10 ? 1 : 0)} MB`;
 }
 
 /**
@@ -313,10 +323,13 @@ export interface ImportDiffRow {
   unchanged: number;
 }
 
-export function importDiffRows(result: LeagueImportResult): ImportDiffRow[] {
+export function importDiffRows(
+  result: LeagueImportResult,
+  t: Translate = es,
+): ImportDiffRow[] {
   return IMPORT_COUNT_KEYS.map((key) => ({
     key,
-    label: IMPORT_COUNT_LABELS[key],
+    label: t(`admin.transfer.count.${key}`),
     created: result.created[key],
     updated: result.updated[key],
     unchanged: result.unchanged[key],
@@ -329,10 +342,13 @@ export interface BundleSummaryRow {
   value: number;
 }
 
-export function bundleSummaryRows(summary: LeagueBundleSummary): BundleSummaryRow[] {
+export function bundleSummaryRows(
+  summary: LeagueBundleSummary,
+  t: Translate = es,
+): BundleSummaryRow[] {
   return IMPORT_COUNT_KEYS.map((key) => ({
     key,
-    label: IMPORT_COUNT_LABELS[key],
+    label: t(`admin.transfer.count.${key}`),
     value: summary[key],
   }));
 }
@@ -357,20 +373,23 @@ export function importConflicts(payload: unknown): LeagueImportConflict[] {
   return conflicts;
 }
 
-export function exportLeagueErrorMessage(status: number): string {
+export function exportLeagueErrorMessage(
+  status: number,
+  t: Translate = es,
+): string {
   switch (status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha.";
+      return t("admin.transfer.error.connect");
     case 400:
-      return "No se pudo exportar: selecciona una temporada o revisa la organización.";
+      return t("admin.transfer.error.exportBadRequest");
     case 401:
-      return "La sesión no es válida o ha caducado. Vuelve a iniciar sesión.";
+      return t("admin.transfer.error.unauthorized");
     case 403:
-      return "No tienes permiso para exportar esta liga.";
+      return t("admin.transfer.error.exportForbidden");
     case 404:
-      return "La temporada seleccionada ya no existe. Actualiza la lista.";
+      return t("admin.transfer.error.exportNotFound");
     default:
-      return `No se pudo exportar la liga (error ${status}).`;
+      return t("admin.transfer.error.exportUnknown", { status });
   }
 }
 
@@ -388,30 +407,34 @@ export interface LeagueImportErrorContext {
 export function importLeagueErrorMessage(
   input: LeagueImportErrorInput,
   context: LeagueImportErrorContext,
+  t: Translate = es,
 ): string {
   if (input.code === "organization_mismatch") {
-    const bundleSlug = context.bundleSlug ?? "otra organización";
-    return `El paquete pertenece a «${bundleSlug}» y esta consola opera «${context.organizationSlug}». Exporta la liga desde la organización correcta.`;
+    const bundleSlug = context.bundleSlug ?? t("admin.transfer.import.orgFallback");
+    return t("admin.transfer.error.organizationMismatch", {
+      bundle: bundleSlug,
+      organization: context.organizationSlug,
+    });
   }
   if (input.code === "import_conflicts" || (input.status === 409 && input.detail === "import conflicts")) {
-    return "La API detectó conflictos al importar. Revisa la lista y vuelve a previsualizar.";
+    return t("admin.transfer.error.conflicts");
   }
 
   switch (input.status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha.";
+      return t("admin.transfer.error.connect");
     case 400:
-      return "El paquete no es válido: revisa el formato, las referencias y los identificadores duplicados.";
+      return t("admin.transfer.error.importBadRequest");
     case 401:
-      return "La sesión no es válida o ha caducado. Vuelve a iniciar sesión.";
+      return t("admin.transfer.error.unauthorized");
     case 403:
-      return "No tienes permiso para importar en esta organización.";
+      return t("admin.transfer.error.importForbidden");
     case 404:
-      return "Alguna referencia del paquete ya no existe. Exporta la liga de nuevo.";
+      return t("admin.transfer.error.importNotFound");
     case 409:
-      return "La importación entra en conflicto con los datos actuales.";
+      return t("admin.transfer.error.importConflict");
     default:
-      return `No se pudo importar la liga (error ${input.status}).`;
+      return t("admin.transfer.error.importUnknown", { status: input.status });
   }
 }
 
@@ -442,33 +465,43 @@ export interface RosterImportResult {
   rows: RosterImportRowResult[];
 }
 
-export const ROSTER_ACTION_LABELS: Record<RosterImportAction, string> = {
-  create_player: "Alta de jugador",
-  create_roster_entry: "Alta en roster",
-  update_roster_entry: "Actualización",
-  unchanged: "Sin cambios",
-};
+export function rosterActionLabel(
+  action: RosterImportAction,
+  t: Translate = es,
+): string {
+  const keys: Record<RosterImportAction, string> = {
+    create_player: "admin.csv.action.createPlayer",
+    create_roster_entry: "admin.csv.action.createRosterEntry",
+    update_roster_entry: "admin.csv.action.updateRosterEntry",
+    unchanged: "admin.csv.action.unchanged",
+  };
+  return t(keys[action]);
+}
 
-export function rosterImportErrorMessage(status: number, detail: string | null = null): string {
+export function rosterImportErrorMessage(
+  status: number,
+  detail: string | null = null,
+  t: Translate = es,
+): string {
   if (status === 400) {
     if (detail?.toLowerCase().includes("duplicate roster row")) {
-      return "Hay jugadores repetidos en el CSV. Cada nombre y apellido debe aparecer una sola vez.";
+      return t("admin.csv.error.duplicateApi");
     }
-    return "El CSV no es válido: revisa nombres, dorsales y posiciones.";
+    return t("admin.csv.error.invalid");
   }
   switch (status) {
     case 0:
-      return "No se pudo conectar con la API. Comprueba que esté en marcha.";
+      return t("admin.error.connect");
     case 401:
-      return "La sesión no es válida o ha caducado. Vuelve a iniciar sesión.";
+      return t("admin.error.unauthorized");
     case 403:
-      return "No tienes permiso para editar el roster de esta inscripción.";
+      return t("admin.csv.error.forbidden");
     case 404:
-      return "La inscripción del equipo ya no existe. Actualiza las listas.";
+      return t("admin.csv.error.notFound");
     case 409:
-      return "El roster cambió mientras editabas. Actualiza y vuelve a intentarlo.";
+      return t("admin.csv.error.conflict");
     default:
-      return `No se pudo importar el roster (error ${status}).`;
+      return t("admin.csv.error.unknown", { status });
   }
 }
 
@@ -536,7 +569,10 @@ function parseCsvLine(line: string): ParsedLine {
  * Quotes are supported, extra empty trailing columns are ignored, jersey and
  * position may be empty, and repeated first+last names are rejected.
  */
-export function parseRosterCsv(text: string): RosterCsvParseResult {
+export function parseRosterCsv(
+  text: string,
+  t: Translate = es,
+): RosterCsvParseResult {
   const rows: RosterCsvRow[] = [];
   const errors: RosterCsvError[] = [];
   const seen = new Set<string>();
@@ -549,12 +585,12 @@ export function parseRosterCsv(text: string): RosterCsvParseResult {
 
     const { cells, quotedError } = parseCsvLine(rawLine);
     if (quotedError) {
-      errors.push({ line: lineNumber, message: "Hay comillas sin cerrar." });
+      errors.push({ line: lineNumber, message: t("admin.csv.error.unclosed") });
       continue;
     }
 
     if (cells.slice(4).some((cell) => cell.length > 0)) {
-      errors.push({ line: lineNumber, message: "Hay más de cuatro columnas." });
+      errors.push({ line: lineNumber, message: t("admin.csv.error.tooManyColumns") });
       continue;
     }
 
@@ -564,7 +600,7 @@ export function parseRosterCsv(text: string): RosterCsvParseResult {
     const primaryPosition = cells[3] ?? "";
 
     if (firstName.length === 0 || lastName.length === 0) {
-      errors.push({ line: lineNumber, message: "Faltan el nombre o el apellido." });
+      errors.push({ line: lineNumber, message: t("admin.csv.error.missingName") });
       continue;
     }
 
@@ -572,7 +608,9 @@ export function parseRosterCsv(text: string): RosterCsvParseResult {
     if (seen.has(key)) {
       errors.push({
         line: lineNumber,
-        message: `Jugador repetido en el CSV: ${firstName} ${lastName}.`,
+        message: t("admin.csv.error.duplicate", {
+          name: `${firstName} ${lastName}`,
+        }),
       });
       continue;
     }
@@ -621,53 +659,56 @@ export interface OnboardingItem {
   href: string;
 }
 
-export function onboardingChecklist(data: OnboardingData): OnboardingItem[] {
+export function onboardingChecklist(
+  data: OnboardingData,
+  t: Translate = es,
+): OnboardingItem[] {
   const hasTeamSeasons = data.teamSeasons.length > 0;
   return [
     {
       id: "season",
-      label: "Temporada creada",
-      detail: "Crea la temporada y marca su estado.",
+      label: t("admin.onboarding.season.label"),
+      detail: t("admin.onboarding.season.detail"),
       done: data.seasons > 0,
       required: true,
       href: "#form-season",
     },
     {
       id: "competition",
-      label: "Competencia creada",
-      detail: "Añade al menos una competencia a la temporada.",
+      label: t("admin.onboarding.competition.label"),
+      detail: t("admin.onboarding.competition.detail"),
       done: data.competitions > 0,
       required: true,
       href: "#form-competition",
     },
     {
       id: "teamSeasons",
-      label: "Al menos dos equipos inscritos",
-      detail: "Inscribe dos equipos en la competencia.",
+      label: t("admin.onboarding.teamSeasons.label"),
+      detail: t("admin.onboarding.teamSeasons.detail"),
       done: data.teamSeasons.length >= 2,
       required: true,
       href: "#form-team-season",
     },
     {
       id: "rosters",
-      label: "Cada equipo inscrito tiene roster",
-      detail: "Añade jugadores a cada inscripción.",
+      label: t("admin.onboarding.rosters.label"),
+      detail: t("admin.onboarding.rosters.detail"),
       done: hasTeamSeasons && data.teamSeasons.every((teamSeason) => teamSeason.rosterCount > 0),
       required: true,
       href: "#list-roster",
     },
     {
       id: "games",
-      label: "Al menos un juego programado",
-      detail: "Programa el primer juego de la temporada.",
+      label: t("admin.onboarding.games.label"),
+      detail: t("admin.onboarding.games.detail"),
       done: data.games > 0,
       required: true,
       href: "#list-games",
     },
     {
       id: "users",
-      label: "Al menos un usuario además del admin",
-      detail: "Recomendado: invita a otra persona para operar la liga.",
+      label: t("admin.onboarding.users.label"),
+      detail: t("admin.onboarding.users.detail"),
       done: data.additionalUsers > 0,
       required: false,
       href: "/admin/users",
