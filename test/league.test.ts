@@ -87,6 +87,17 @@ describe("featured headline", () => {
     expect(gameHeadline(entry)).toBe("Línea al jardín izquierdo");
   });
 
+  it("does not echo a redacted description", () => {
+    const entry = game("redacted", "2026-01-04T00:00:00Z", "final");
+    entry.events = [
+      {
+        type: "ball_in_play",
+        payload: { code: "X", description: "[redacted]" },
+      } as unknown as Event,
+    ];
+    expect(gameHeadline(entry)).toBe("Texto privado");
+  });
+
   it("names a live score instead of claiming there are no plays", () => {
     const entry = game("live", "2026-01-04T00:00:00Z", "live");
     if (entry.state) entry.state.score = { away: 2, home: 1 };

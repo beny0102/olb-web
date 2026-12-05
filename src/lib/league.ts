@@ -28,6 +28,7 @@ import type {
   StandingsTeam,
 } from "./types";
 import type { Translate } from "./i18n/types";
+import { displayFreeText } from "./privacy";
 
 export const CONTRACT_VERSION = "0.1.0";
 
@@ -354,8 +355,9 @@ export function teamFromSlug(slug: string, names: readonly string[]): string | n
  */
 export function gameHeadline(entry: PortalGame, t?: Translate): string {
   const play = lastBallInPlay(entry);
-  if (play && play.type === "ball_in_play" && play.payload.description?.trim()) {
-    return play.payload.description;
+  const description = displayFreeText(play?.type === "ball_in_play" ? play.payload.description : null, t);
+  if (description) {
+    return description;
   }
 
   const away = teamAbbr(entry.game.awayTeam);

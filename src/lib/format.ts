@@ -1,6 +1,7 @@
 import type { Event, GameState } from "./types";
 import { APP_TIME_ZONE } from "./i18n/config";
 import type { Translate } from "./i18n/types";
+import { displayFreeText, isRedactedText, privateTextLabel } from "./privacy";
 
 const CALLS: Record<string, string> = {
   B: "Bola",
@@ -43,6 +44,7 @@ export function callLabel(call: string, t?: Translate): string {
 }
 
 export function reasonLabel(reason: string, t?: Translate): string {
+  if (isRedactedText(reason)) return privateTextLabel(t);
   return localized(t, `format.reason.${reason}`, REASONS[reason] ?? reason);
 }
 
@@ -151,7 +153,7 @@ export function eventDetail(event: Event, t?: Translate): string | null {
       });
     }
     case "note":
-      return event.payload.text;
+      return displayFreeText(event.payload.text, t);
     case "game.end":
       return `${event.payload.finalScore.away}-${event.payload.finalScore.home} · ${reasonLabel(event.payload.reason, t)}`;
     default:

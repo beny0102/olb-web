@@ -19,6 +19,7 @@ export const commonEs: MessageCatalog = {
   "passwordPolicy.email":
     "La contraseña no puede ser igual al correo de la cuenta ni a su parte local.",
   "passwordPolicy.empty": "La contraseña no puede estar vacía.",
+  "privacy.privateText": "Texto privado",
   "common.cancel": "Cancelar",
   "common.confirm": "Confirmar",
   "common.save": "Guardar",
@@ -96,6 +97,7 @@ export const commonEn: MessageCatalog = {
   "passwordPolicy.email":
     "The password must not match the account email or its local part.",
   "passwordPolicy.empty": "The password must not be empty.",
+  "privacy.privateText": "Private text",
   "common.cancel": "Cancel",
   "common.confirm": "Confirm",
   "common.save": "Save",

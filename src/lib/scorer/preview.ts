@@ -1,6 +1,7 @@
 import type { Event } from "@olb/contract/types";
 import type { Translate } from "@/lib/i18n/types";
 import { appliedEvents, type GameState } from "./fold";
+import { displayFreeText } from "@/lib/privacy";
 import { localized } from "./messages";
 
 /**
@@ -154,7 +155,7 @@ export function describeLastPlay(
         PITCH_LABELS[event.payload.call] ?? "Lanzamiento",
       );
     case "ball_in_play": {
-      const description = event.payload.description?.trim();
+      const description = displayFreeText(event.payload.description, t);
       if (description) return description;
       return ballInPlayLabel(event.payload.code, event.payload.runsBattedIn, t);
     }
@@ -176,7 +177,7 @@ export function describeLastPlay(
     case "interference":
       return localized(t, "scorer.lastPlay.interference", "Interferencia");
     case "note":
-      return event.payload.text;
+      return displayFreeText(event.payload.text, t) ?? localized(t, "format.event.note", "Nota");
     case "lineup.set":
       return localized(t, "scorer.lastPlay.lineup", "Alineación");
     default:

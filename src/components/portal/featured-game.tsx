@@ -17,6 +17,7 @@ import {
 } from "@/lib/league";
 import type { Translate } from "@/lib/i18n/types";
 import { getI18n } from "@/lib/i18n/server";
+import { displayFreeText, isRedactedText } from "@/lib/privacy";
 import { PortalGameRail } from "./game-rail";
 import { PortalLinescore } from "./linescore";
 import { Arrow, InningMark, StatusBadge } from "./primitives";
@@ -206,11 +207,17 @@ export async function PortalFeaturedGame({ entry }: { entry: PortalGame | null }
               <span className="block font-label-caps text-label-caps uppercase text-accent">
                 {summary ? t("portal.featured.coverageGame") : t("portal.featured.lastPlay")}
               </span>
-              <p className="mt-1 font-body text-body-md text-ink">
+              <p
+                className={`mt-1 font-body text-body-md ${
+                  play && play.type === "ball_in_play" && isRedactedText(play.payload.description)
+                    ? "text-ink-muted"
+                    : "text-ink"
+                }`}
+              >
                 {summary
                   ? summaryNote(t)
                   : play && play.type === "ball_in_play"
-                    ? play.payload.description?.trim() ||
+                    ? displayFreeText(play.payload.description, t) ||
                       t("portal.featured.code", { code: play.payload.code })
                     : t("portal.featured.noPlays")}
               </p>
