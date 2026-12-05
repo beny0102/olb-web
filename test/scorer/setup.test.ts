@@ -73,6 +73,46 @@ describe("buildStartEvents", () => {
     );
   });
 
+  it("sends the team descriptors and the contract rules profile", () => {
+    const homeSeason = uuid7();
+    const awaySeason = uuid7();
+    const [start] = buildStartEvents(
+      {
+        ...game,
+        homeTeamSeasonId: homeSeason,
+        teamSeasonIds: { home: homeSeason, away: awaySeason },
+      },
+      lineups,
+      0,
+    );
+
+    expect(start?.type === "game.start" && start.payload.home).toEqual({
+      name: "Tiburones",
+      teamSeasonId: homeSeason,
+    });
+    expect(start?.type === "game.start" && start.payload.away).toEqual({
+      name: "Marlins",
+      teamSeasonId: awaySeason,
+    });
+    expect(start?.type === "game.start" && start.payload.rules).toEqual({
+      innings: DEFAULT_RULES.innings,
+      mercy: DEFAULT_RULES.mercy.enabled,
+      inningLimit: DEFAULT_RULES.inningLimit,
+      dh: DEFAULT_RULES.dh,
+      courtesyRunner: DEFAULT_RULES.courtesyRunner,
+      pitchLimit: DEFAULT_RULES.pitchLimit,
+      extraInningsPlacedRunner: false,
+    });
+  });
+
+  it("omits an unknown teamSeasonId instead of sending null", () => {
+    const [start] = buildStartEvents(game, lineups, 0);
+
+    expect(start?.type === "game.start" && start.payload.home).toEqual({
+      name: "Tiburones",
+    });
+  });
+
   it("rejects an incomplete lineup before it reaches the log", () => {
     const incomplete: Lineup = {
       ...lineups.away,

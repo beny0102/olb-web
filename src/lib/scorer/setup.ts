@@ -1,6 +1,7 @@
 import { parseEvent } from "@olb/contract";
-import type { Event } from "@olb/contract/types";
+import type { Event, RulesProfile as ContractRulesProfile } from "@olb/contract/types";
 import { gameStart, lineupSet } from "./events";
+import type { RulesProfile } from "./rules";
 import type { Lineup, LocalGame, Player, TeamSide } from "./types";
 import { uuid7 } from "./uuid7";
 
@@ -10,6 +11,24 @@ export interface SetupLineups {
 }
 
 const POSITIONS: Player["position"][] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+/** The contract flattening of the scorer's nested rules profile. */
+function contractRules(rules: RulesProfile): ContractRulesProfile {
+  return {
+    innings: rules.innings,
+    mercy: rules.mercy.enabled,
+    inningLimit: rules.inningLimit,
+    dh: rules.dh,
+    courtesyRunner: rules.courtesyRunner,
+    pitchLimit: rules.pitchLimit,
+    extraInningsPlacedRunner:
+      rules.extraInnings.enabled && rules.extraInnings.placedRunner,
+  };
+}
+
+function descriptor(name: string, teamSeasonId?: string | null) {
+  return { name, ...(teamSeasonId ? { teamSeasonId } : {}) };
+}
 
 /** Nine empty batting slots in default fielding positions. */
 export function blankLineup(team: TeamSide): Lineup {
@@ -33,7 +52,18 @@ export function buildStartEvents(
   startSeq: number,
 ): Event[] {
   const events = [
-    gameStart(game.id, startSeq, game.venue ? { venue: game.venue } : {}),
+    gameStart(game.id, startSeq, {
+      ...(game.venue ? { venue: game.venue } : {}),
+      home: descriptor(
+        game.homeTeam,
+        game.homeTeamSeasonId ?? game.teamSeasonIds?.home,
+      ),
+      away: descriptor(
+        game.awayTeam,
+        game.awayTeamSeasonId ?? game.teamSeasonIds?.away,
+      ),
+      rules: contractRules(game.rules),
+    }),
     lineupSet(game.id, startSeq + 1, lineups.away),
     lineupSet(game.id, startSeq + 2, lineups.home),
   ];
