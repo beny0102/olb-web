@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { useAuth } from "@/components/scorer/auth-provider";
+import { DeleteOfflineData } from "@/components/scorer/delete-offline-data";
 import { GameCard } from "@/components/scorer/game-card";
 import { LoginCard } from "@/components/scorer/login-card";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
 import {
-  ApiError,
   apiErrorLabel,
   getGameState,
   listCompetitions,
+  listGameEvents,
   listGames,
   listSeasonGames,
   listSeasons,
@@ -312,7 +313,15 @@ export default function Home() {
     try {
       const store = localStore();
       const existing = await store.getGame(game.id);
-      if (!existing) await store.putGame(toLocalGame(game));
+      if (!existing) {
+        // A remote game may have been configured with non-default rules. The
+        // event log is the source: `rulesFor` reads the applied `game.start`.
+        // A failed or redacted fetch still prepares the game with its local
+        // defaults so the scorer can open it offline.
+        const log = await listGameEvents(game.id).catch(() => null);
+        const events = log?.projection === "full" ? log.events : [];
+        await store.putGame(toLocalGame(game, events));
+      }
       window.location.assign(`/score/${game.id}`);
     } catch {
       setRemoteError(t("scorer.home.prepareError"));
@@ -472,6 +481,8 @@ export default function Home() {
             ) : null}
           </div>
         </section>
+
+        <DeleteOfflineData onDeleted={() => void loadLocal()} />
 
         {user ? (
           <section aria-labelledby="scheduled-league-heading">

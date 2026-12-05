@@ -3,11 +3,12 @@
 import { useI18n } from "@/components/i18n-provider";
 import { roleLabel } from "@/lib/scorer/roles";
 import { useAuth } from "./auth-provider";
+import { LogoutButton } from "./logout-button";
 
-/** Compact signed-in identity with a one-tap logout. */
+/** Compact signed-in identity with a guarded logout. */
 export function SessionBadge() {
   const { t } = useI18n();
-  const { user, memberships, loading, logout } = useAuth();
+  const { user, memberships, loading } = useAuth();
 
   if (loading || !user) return null;
 
@@ -21,13 +22,7 @@ export function SessionBadge() {
         {user.name}
         <span className="ml-space-xs text-ink-muted">· {role}</span>
       </span>
-      <button
-        type="button"
-        onClick={() => void logout()}
-        className="inline-flex min-h-12 items-center justify-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
-      >
-        {t("scorer.session.logout")}
-      </button>
+      <LogoutButton />
     </div>
   );
 }

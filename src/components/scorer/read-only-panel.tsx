@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import type { Membership } from "@/lib/scorer/auth";
 import { primaryMembership, roleLabel } from "@/lib/scorer/roles";
-import { useAuth } from "./auth-provider";
+import { LogoutButton } from "./logout-button";
 
 const primaryButton =
   "inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band";
@@ -38,22 +36,9 @@ export function ReadOnlyPanel({
   statusLabel,
 }: ReadOnlyPanelProps) {
   const { t } = useI18n();
-  const router = useRouter();
-  const { logout } = useAuth();
-  const [leaving, setLeaving] = useState(false);
 
   const membership = primaryMembership(memberships);
   const role = membership ? roleLabel(membership.role, t) : null;
-
-  async function handleLogout(): Promise<void> {
-    setLeaving(true);
-    try {
-      await logout();
-      router.replace("/score");
-    } finally {
-      setLeaving(false);
-    }
-  }
 
   return (
     <section className="border border-line-strong bg-raised px-space-md py-space-md">
@@ -99,14 +84,7 @@ export function ReadOnlyPanel({
         <Link href={`/score/${gameId}/verify`} className={primaryButton}>
           {t("scorer.readOnly.verify")}
         </Link>
-        <button
-          type="button"
-          onClick={() => void handleLogout()}
-          disabled={leaving}
-          className={secondaryButton}
-        >
-          {leaving ? t("scorer.session.leaving") : t("scorer.session.logout")}
-        </button>
+        <LogoutButton className={secondaryButton} />
       </div>
     </section>
   );
