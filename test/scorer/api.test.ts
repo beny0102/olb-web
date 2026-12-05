@@ -60,11 +60,54 @@ function fetchMock(handler: () => Response | Promise<Response>) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("apiBase", () => {
   it("falls back to the local API in Node", () => {
     expect(apiBase()).toBe("http://localhost:3001");
+  });
+
+  it("falls back to port 3001 on the current host over HTTP", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "192.168.1.20", protocol: "http:" },
+    });
+
+    expect(apiBase()).toBe("http://192.168.1.20:3001");
+  });
+
+  it("refuses the HTTP fallback on an HTTPS page", () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "score.olb.example", protocol: "https:" },
+    });
+
+    expect(() => apiBase()).toThrow(/NEXT_PUBLIC_API_URL/);
+  });
+
+  it("uses a configured origin on an HTTPS page", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.olb.example/");
+    vi.stubGlobal("window", {
+      location: { hostname: "score.olb.example", protocol: "https:" },
+    });
+
+    expect(apiBase()).toBe("https://api.olb.example");
+  });
+
+  it("turns the HTTPS configuration gap into a localized ApiError", async () => {
+    vi.stubGlobal("window", {
+      location: { hostname: "score.olb.example", protocol: "https:" },
+    });
+    const mock = vi.fn();
+    vi.stubGlobal("fetch", mock);
+
+    await expect(fetchJson("/games")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      code: "config",
+      message:
+        "La aplicación se sirve por HTTPS y no tiene configurada la URL de la API. Define NEXT_PUBLIC_API_URL con su origen HTTPS.",
+    });
+    expect(mock).not.toHaveBeenCalled();
   });
 });
 

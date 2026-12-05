@@ -165,6 +165,7 @@ export type ApiErrorCode =
   | "timeout"
   | "network"
   | "credentials"
+  | "config"
   | "legacy";
 
 export class ApiError extends Error {
@@ -213,15 +214,30 @@ function retryAfterMs(response: Response): number {
   return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
+/** Raised when the deployment cannot derive a safe API origin. */
+export class ApiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ApiConfigError";
+  }
+}
+
 /**
- * The API origin. A configured `NEXT_PUBLIC_API_URL` wins; in the browser the
+ * The API origin. A configured `NEXT_PUBLIC_API_URL` wins; on an HTTP page the
  * league API sits on port 3001 of the same host, which keeps the scorer usable
- * from a phone on the local network.
+ * from a phone on the local network. An HTTPS page refuses that fallback:
+ * `http://<host>:3001` would be blocked as mixed content and would expose the
+ * Bearer token to the network, so the deployment must configure the origin.
  */
 export function apiBase(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (configured) return configured.replace(/\/+$/, "");
   if (typeof window !== "undefined") {
+    if (window.location.protocol === "https:") {
+      throw new ApiConfigError(
+        "NEXT_PUBLIC_API_URL must be set when the app is served over HTTPS; the scorer cannot use http://<host>:3001.",
+      );
+    }
     return `http://${window.location.hostname}:3001`;
   }
   return "http://localhost:3001";
@@ -312,6 +328,8 @@ function defaultMessage(
       return "No pudimos conectar con el servidor. Revisa tu conexión.";
     case "credentials":
       return "Correo o contraseña incorrectos.";
+    case "config":
+      return "La aplicación se sirve por HTTPS y no tiene configurada la URL de la API. Define NEXT_PUBLIC_API_URL con su origen HTTPS.";
     case "legacy":
       return "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.";
     default:
@@ -433,6 +451,9 @@ async function requestJson<T>(
     });
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    if (error instanceof ApiConfigError) {
+      throw new ApiError(0, defaultMessage("config", 0, 0), "config");
+    }
     if (error instanceof DOMException && error.name === "TimeoutError") {
       throw new ApiError(0, defaultMessage("timeout", 0, 0), "timeout");
     }
@@ -440,7 +461,8 @@ async function requestJson<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401) notifyAuthExpired();
+    // A rejected login is a credentials error, not an expired stored session.
+    if (response.status === 401 && path !== "/auth/login") notifyAuthExpired();
     const detail = await failureDetail(response);
     const retry = retryAfterMs(response);
     const failure = messageForStatus(response.status, detail.message, retry, detail.code);

@@ -69,6 +69,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.api.error.timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo.",
   "scorer.api.error.network": "No pudimos conectar con el servidor. Revisa tu conexión.",
   "scorer.api.error.credentials": "Correo o contraseña incorrectos.",
+  "scorer.api.error.config":
+    "La aplicación se sirve por HTTPS y no tiene configurada la URL de la API. Define NEXT_PUBLIC_API_URL con su origen HTTPS.",
   "scorer.api.error.legacy":
     "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
 
@@ -757,6 +759,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.api.error.timeout": "The server took too long to answer. Try again.",
   "scorer.api.error.network": "We could not reach the server. Check your connection.",
   "scorer.api.error.credentials": "Incorrect email or password.",
+  "scorer.api.error.config":
+    "The app is served over HTTPS and the API URL is not configured. Set NEXT_PUBLIC_API_URL to its HTTPS origin.",
   "scorer.api.error.legacy":
     "This legacy game has no organization. An operator must assign one before scoring.",
 
