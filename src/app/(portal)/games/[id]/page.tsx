@@ -16,15 +16,49 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
   const { t } = await getI18n();
   const league = await fetchLeagueGame(id);
 
-  if (league && (league.game.coverage !== "full" || league.summary)) {
+  if (league.kind === "degraded") {
+    return (
+      <>
+        <PortalHeader active={null} />
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
+          <div className="mx-auto max-w-xl border border-line-strong bg-raised p-6">
+            <p className="font-label-caps text-label-caps uppercase text-accent">
+              {t("portal.game.leagueUnavailable")}
+            </p>
+            <p className="mt-2 font-body text-body-md leading-relaxed text-ink-muted">
+              {t("portal.game.leagueUnavailableBody")}
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <a
+                href={`/games/${encodeURIComponent(id)}`}
+                className="inline-flex items-center border-b-2 border-transparent bg-band px-4 py-2 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
+              >
+                {t("common.retry")}
+              </a>
+              <Link
+                href="/"
+                className="inline-flex items-center border border-line-strong px-4 py-2 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-ink transition-colors hover:bg-surface-low"
+              >
+                {t("portal.common.back")}
+              </Link>
+            </div>
+          </div>
+        </main>
+        <PortalFooter />
+      </>
+    );
+  }
+
+  if (league.kind === "found" && (league.detail.game.coverage !== "full" || league.detail.summary)) {
     let seasonName: string | null = null;
     let competitionName: string | null = null;
-    if (league.game.seasonId) {
+    if (league.detail.game.seasonId) {
       try {
-        const overview = await fetchLeagueSeason(league.game.seasonId);
+        const overview = await fetchLeagueSeason(league.detail.game.seasonId);
         seasonName = overview.season.name;
         competitionName =
-          overview.competitions.find((row) => row.id === league.game.competitionId)?.name ?? null;
+          overview.competitions.find((row) => row.id === league.detail.game.competitionId)?.name ??
+          null;
       } catch {
         seasonName = null;
         competitionName = null;
@@ -44,11 +78,11 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
                 {t("portal.game.breadcrumbGames")}
               </Link>
               <span aria-hidden="true">/</span>
-              <span className="truncate text-ink">{shortGameId(league.game.id)}</span>
+              <span className="truncate text-ink">{shortGameId(league.detail.game.id)}</span>
             </nav>
 
             <SummaryGame
-              detail={league}
+              detail={league.detail}
               seasonName={seasonName}
               competitionName={competitionName}
             />

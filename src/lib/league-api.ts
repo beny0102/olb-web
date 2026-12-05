@@ -70,18 +70,30 @@ export function fetchSeasonStats(
 }
 
 /**
- * A detail read for one league game. A 404 or an unreachable API returns null
- * so the caller can keep the legacy `/games/:id` viewer.
+ * The outcome of a league detail read. Only a 404 means the game has no league
+ * record and the legacy `/games/:id` viewer is the right fallback. A 5xx or a
+ * network failure is a degraded read: the caller must say so instead of
+ * silently showing the legacy path as if no league record existed.
  */
-export async function fetchLeagueGame(id: string): Promise<LeagueGameDetail | null> {
+export type LeagueGameLookup =
+  | { kind: "found"; detail: LeagueGameDetail }
+  | { kind: "missing" }
+  | { kind: "degraded"; status: number };
+
+/**
+ * A detail read for one league game. A 404 is `missing`; a server error, a
+ * timeout or an unreachable API is `degraded` and carries the transport status
+ * (0 for a network failure) so the page can report the real state.
+ */
+export async function fetchLeagueGame(id: string): Promise<LeagueGameLookup> {
   try {
-    return await get<LeagueGameDetail>(
+    const detail = await get<LeagueGameDetail>(
       SERVER_API_URL,
       path(`/league-games/${encodeURIComponent(id)}`),
     );
+    return { kind: "found", detail };
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
-    if (error instanceof ApiError) return null;
-    return null;
+    const status = error instanceof ApiError ? error.status : 0;
+    return status === 404 ? { kind: "missing" } : { kind: "degraded", status };
   }
 }

@@ -195,6 +195,9 @@ export const portalEs: MessageCatalog = {
   "portal.game.apiBusy": "Demasiadas solicitudes",
   "portal.game.apiBusyBody":
     "El visor está recibiendo más tráfico del que puede atender ahora. Espera un momento y vuelve a intentarlo.",
+  "portal.game.leagueUnavailable": "Registro de liga no disponible",
+  "portal.game.leagueUnavailableBody":
+    "No pudimos comprobar si este juego tiene registro de liga. No mostramos el visor alternativo para no ocultar datos que podrían faltar; reintenta en unos instantes.",
   "portal.game.goDemo": "Ir a la demostración",
   "portal.game.notFoundTitle": "Ese juego no existe.",
   "portal.game.notFoundBody":
@@ -744,6 +747,9 @@ export const portalEn: MessageCatalog = {
   "portal.game.apiBusy": "Too many requests",
   "portal.game.apiBusyBody":
     "The viewer is receiving more traffic than it can serve right now. Wait a moment and try again.",
+  "portal.game.leagueUnavailable": "League record unavailable",
+  "portal.game.leagueUnavailableBody":
+    "We could not check whether this game has a league record. We are not showing the alternate viewer because it could hide missing data; try again in a moment.",
   "portal.game.goDemo": "Go to the demo",
   "portal.game.notFoundTitle": "That game does not exist.",
   "portal.game.notFoundBody":
