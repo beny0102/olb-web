@@ -73,7 +73,7 @@ export function LineupEditor({
     });
   }
 
-  // With the DH rule the pitcher is not one of the nine batters, so the
+  // With the DH rule the pitcher is not one of the nine to twelve batters, so the
   // roster's pitchers must stay selectable without entering the batting order.
   const benchPitchers = (roster ?? []).filter(
     (player) =>
