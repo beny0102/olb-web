@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { SYNC_RESUME_EVENT } from "@/lib/scorer/config";
 import { localStore } from "@/lib/scorer/store";
 import { syncGame } from "@/lib/scorer/sync";
 
@@ -178,11 +179,19 @@ export function SyncPill({ gameId }: SyncPillProps) {
     const handleOffline = () => setOnline(false);
     const handleLocalChange = () => void refresh();
     const handleSync = () => void refresh();
+    // Discarding a terminal event removes what paused the outbox; drain the
+    // events that were queued behind it without waiting for a manual sync.
+    const handleResume = () => {
+      setPaused(false);
+      setError(null);
+      void runSync(true);
+    };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("olb-local-change", handleLocalChange);
     window.addEventListener("olb-sync-complete", handleSync);
+    window.addEventListener(SYNC_RESUME_EVENT, handleResume);
 
     // Defer the first drain so the effect only subscribes; the timeout also
     // keeps the React compiler from treating the call as a synchronous render
@@ -195,6 +204,7 @@ export function SyncPill({ gameId }: SyncPillProps) {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("olb-local-change", handleLocalChange);
       window.removeEventListener("olb-sync-complete", handleSync);
+      window.removeEventListener(SYNC_RESUME_EVENT, handleResume);
     };
   }, [refresh, runSync]);
 
