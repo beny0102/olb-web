@@ -1,22 +1,23 @@
 "use client";
 
 import { parseEvent } from "@olb/contract";
+import {
+  canUndo as canUndoEvents,
+  undoTargets,
+  validateEvent,
+  type GameState,
+  type TeamSide,
+} from "@olb/contract/domain";
 import type { Event } from "@olb/contract/types";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Translate } from "@/lib/i18n/types";
 import { foldStored } from "./db";
 import { type AnyEvent } from "./event";
 import { gameEnd, voidEvent } from "./events";
 import type { FinishReason } from "./finish";
-import { type GameState, type TeamSide } from "./fold";
-import { batterAt, fielderAt } from "./lineup";
+import { fielderAt } from "./lineup";
 import { localized, pluralKey } from "./messages";
 import { recoverGame } from "./recovery";
-import {
-  canUndo as canUndoEvents,
-  countPlateAppearances,
-  undoTargets,
-} from "./scoring";
 import { localStore } from "./store";
 import { syncGame } from "./sync";
 import type { Lineup, LocalGame, StoredEvent } from "./types";
@@ -178,6 +179,17 @@ export function useGame(gameId: string, t?: Translate) {
         const current = await store.listEvents(gameId);
         const next = current.reduce((max, entry) => Math.max(max, entry.localSeq), -1) + 1;
         const parsed = parseEvent({ ...event, seq: next });
+        const currentState = foldStored(current);
+        const check = validateEvent(currentState, parsed);
+        if (!check.ok) {
+          throw new Error(
+            localized(
+              t,
+              "scorer.score.validationError",
+              "El evento no coincide con el marcador; no se guardó.",
+            ),
+          );
+        }
         await store.appendEvent(gameId, parsed);
         const snapshot = await readSnapshot(gameId);
         if (snapshot) {
@@ -268,12 +280,8 @@ export function useGame(gameId: string, t?: Translate) {
     [append, gameId, t],
   );
 
-  const plateAppearances = useMemo(
-    () => countPlateAppearances(renumber(events)),
-    [events],
-  );
-
   const battingSide: TeamSide = state?.battingTeam ?? "away";
+  const plateAppearances = state?.plateAppearances[battingSide] ?? 0;
   const fieldingSide: TeamSide = battingSide === "home" ? "away" : "home";
 
   const battingLineup: Lineup | null = game
@@ -287,7 +295,10 @@ export function useGame(gameId: string, t?: Translate) {
       : game.lineups.away
     : null;
 
-  const batter = battingLineup ? batterAt(battingLineup, plateAppearances) : null;
+  const batter =
+    battingLineup && state?.batter
+      ? (battingLineup.players.find((player) => player.id === state.batter) ?? null)
+      : null;
   // With a DH the pitcher is not in the batting order, so the roster is the
   // only place that still has his name. The lineup keeps his id either way.
   const rosterPitcher =

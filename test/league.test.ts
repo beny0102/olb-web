@@ -12,6 +12,7 @@ import {
   teamSlug,
   type PortalGame,
 } from "@/lib/league";
+import { initialState } from "@olb/contract/domain";
 import type { Event, GameRecord, GameState } from "@/lib/types";
 
 function game(
@@ -22,6 +23,7 @@ function game(
   awayTeam = "Tiburones",
 ): PortalGame {
   const state: GameState = {
+    ...initialState,
     status,
     inning: 1,
     half: "top",
@@ -84,7 +86,7 @@ describe("featured headline", () => {
     );
     const entry = game("described", "2026-01-04T00:00:00Z", "final");
     entry.events = play ? [play] : [];
-    expect(gameHeadline(entry)).toBe("Línea al jardín izquierdo");
+    expect(gameHeadline(entry)).toBe("Cuadrangular al jardín izquierdo");
   });
 
   it("does not echo a redacted description", () => {

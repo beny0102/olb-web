@@ -1,3 +1,4 @@
+import { initialState } from "@olb/contract/domain";
 import { describe, expect, it } from "vitest";
 import { formatLinescore, formatPct, formatScheduledStart } from "@/lib/format";
 import { orderSlate, visibleStandings, type PortalGame } from "@/lib/league";
@@ -10,6 +11,7 @@ function game(
   scheduledStart: string | null = null,
 ): PortalGame {
   const state: GameState = {
+    ...initialState,
     status,
     inning: 1,
     half: "top",

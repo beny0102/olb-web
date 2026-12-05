@@ -1,7 +1,13 @@
 import type { Event } from "@olb/contract/types";
+import type {
+  GameState,
+  GameStatus,
+  Standings,
+  StandingsTeam,
+} from "@olb/contract/domain";
 import type { AnyEvent } from "./scorer/event";
 
-export type { AnyEvent, Event };
+export type { AnyEvent, Event, GameState, GameStatus, Standings, StandingsTeam };
 
 export interface GameRecord {
   id: string;
@@ -10,20 +16,6 @@ export interface GameRecord {
   scheduledStart: string | null;
   venue: string | null;
   createdAt: string;
-  lastSeq: number;
-}
-
-export type GameStatus = "scheduled" | "live" | "final" | "suspended" | "forfeit";
-
-export interface GameState {
-  status: GameStatus;
-  inning: number;
-  half: "top" | "bottom";
-  outs: number;
-  count: { balls: number; strikes: number };
-  bases: { first: string | null; second: string | null; third: string | null };
-  score: { home: number; away: number };
-  battingTeam: "home" | "away";
   lastSeq: number;
 }
 
@@ -75,20 +67,6 @@ export interface BoxScore {
   status: GameStatus;
   home: TeamBoxScore;
   away: TeamBoxScore;
-}
-
-export interface StandingsTeam {
-  team: string;
-  w: number;
-  l: number;
-  runsFor: number;
-  runsAgainst: number;
-  pct: number;
-}
-
-export interface Standings {
-  games: number;
-  teams: StandingsTeam[];
 }
 
 export interface LeagueSeason {

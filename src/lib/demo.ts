@@ -1,4 +1,5 @@
-import type { Event, GameRecord, GameState } from "./types";
+import { foldGame } from "@olb/contract/domain";
+import type { Event, GameRecord } from "./types";
 
 const GAME_ID = "0192f3a0-5b11-7a02-8f3c-1c9d2e3f4a50";
 const BATTER = "0192f3a2-0001-7000-8000-000000000001";
@@ -49,8 +50,8 @@ export const demoEvents: Event[] = [
   pitch(4, "B", 0, 2),
   demoEvent(5, "ball_in_play", {
     batter: BATTER,
-    code: "D7/L",
-    description: "Línea al jardín izquierdo",
+    code: "HR/F",
+    description: "Cuadrangular al jardín izquierdo",
     runsBattedIn: 1,
   }),
   demoEvent(6, "inning.end", { inning: 1, half: "top", runsScored: 1, outs: 3 }),
@@ -61,98 +62,13 @@ export const demoEvents: Event[] = [
     player: RUNNER,
     from: "1",
     to: "2",
-    kind: "caught_stealing",
-    out: true,
+    kind: "steal",
+    out: false,
   }),
   demoEvent(11, "note", { text: "Transmisión de demostración, sin cámaras." }),
 ];
 
-const cleanCount = { balls: 0, strikes: 0 };
-const emptyBases = { first: null, second: null, third: null } as const;
-
-/**
- * Demo-only fold. The API owns the real projection; this copy exists so the
- * static demo page can replay a recorded log without a backend.
- */
-export function foldDemo(events: readonly Event[]): GameState {
-  let state: GameState = {
-    status: "scheduled",
-    inning: 1,
-    half: "top",
-    outs: 0,
-    count: { ...cleanCount },
-    bases: { ...emptyBases },
-    score: { home: 0, away: 0 },
-    battingTeam: "away",
-    lastSeq: 0,
-  };
-
-  for (const event of events) {
-    const base: GameState = { ...state, lastSeq: event.seq };
-
-    switch (event.type) {
-      case "game.start":
-        state = {
-          ...base,
-          status: "live",
-          inning: 1,
-          half: "top",
-          outs: 0,
-          count: { ...cleanCount },
-          bases: { ...emptyBases },
-          score: { home: 0, away: 0 },
-          battingTeam: "away",
-        };
-        break;
-      case "pitch": {
-        const count = { ...state.count };
-        if (event.payload.call === "B") count.balls = Math.min(count.balls + 1, 3);
-        else if (["C", "S", "T", "F"].includes(event.payload.call)) {
-          count.strikes = Math.min(count.strikes + 1, 2);
-        }
-        state = { ...base, count };
-        break;
-      }
-      case "ball_in_play": {
-        const side = state.battingTeam;
-        state = {
-          ...base,
-          count: { ...cleanCount },
-          score: { ...state.score, [side]: state.score[side] + event.payload.runsBattedIn },
-        };
-        break;
-      }
-      case "runner": {
-        const outs = event.payload.out ? Math.min(state.outs + 1, 2) : state.outs;
-        state = { ...base, outs };
-        break;
-      }
-      case "inning.end": {
-        const half = state.half === "top" ? "bottom" : "top";
-        const inning = state.half === "bottom" ? state.inning + 1 : state.inning;
-        state = {
-          ...base,
-          inning,
-          half,
-          outs: 0,
-          count: { ...cleanCount },
-          bases: { ...emptyBases },
-          battingTeam: half === "top" ? "away" : "home",
-        };
-        break;
-      }
-      case "game.end":
-        state = { ...base, status: event.payload.reason === "completed" ? "final" : "suspended" };
-        break;
-      default:
-        state = base;
-    }
-  }
-
-  return state;
-}
-
-export const demoState = foldDemo(demoEvents);
+export const demoState = foldGame(demoEvents);
 export const demoBundle = {
   game: demoGame,
   state: demoState,

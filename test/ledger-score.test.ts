@@ -1,9 +1,11 @@
+import { initialState } from "@olb/contract/domain";
 import { describe, expect, it } from "vitest";
 import { ledgerScore, type PortalGame } from "@/lib/league";
 import type { GameRecord, GameState } from "@/lib/types";
 
 function game(status: GameState["status"]): PortalGame {
   const state: GameState = {
+    ...initialState,
     status,
     inning: 2,
     half: "top",

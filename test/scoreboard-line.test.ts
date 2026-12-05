@@ -1,9 +1,11 @@
+import { initialState } from "@olb/contract/domain";
 import { describe, expect, it } from "vitest";
 import { scoreboardLine } from "@/lib/format";
 import type { GameState } from "@/lib/types";
 
 function state(status: GameState["status"], overrides: Partial<GameState> = {}): GameState {
   return {
+    ...initialState,
     status,
     inning: 2,
     half: "top",

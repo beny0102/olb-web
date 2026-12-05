@@ -1,5 +1,6 @@
 "use client";
 
+import { initialState } from "@olb/contract/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { BoxScorePanel } from "@/components/box-score";
@@ -25,6 +26,19 @@ import type { Translate } from "@/lib/i18n/types";
 import type { AnyEvent, BoxScore, GameRecord, GameState } from "@/lib/types";
 
 type Connection = "stream" | "polling" | "offline" | "demo";
+
+/** Fills the additive domain fields a state read or stream frame may omit. */
+function withDomainState(next: GameState): GameState {
+  return {
+    ...initialState,
+    ...next,
+    lineups: next.lineups ?? null,
+    batter: next.batter ?? null,
+    pitcher: next.pitcher ?? null,
+    pitchCounts: next.pitchCounts ?? {},
+    rules: next.rules ?? null,
+  };
+}
 type ViewerPhase = Connection | "final" | "scheduled";
 
 const VIEWER_KEY: Record<ViewerPhase, string> = {
@@ -190,7 +204,7 @@ export function LiveGame({
 
       lastSeq.current = cursor;
       status.current = next.status;
-      setState(next);
+      setState(withDomainState(next));
       setConnection(channel);
 
       void syncEvents();
@@ -223,7 +237,9 @@ export function LiveGame({
       source.onmessage = (message) => {
         if (cancelled) return;
         const parsed = parseStreamMessage(message.data);
-        if (parsed) applyState(parsed.state, "stream", streamCursor(parsed));
+        // Stream frames use the contract wire shape; the additive domain
+        // fields are filled by `withDomainState` before rendering.
+        if (parsed) applyState(parsed.state as unknown as GameState, "stream", streamCursor(parsed));
       };
       source.onerror = () => {
         if (cancelled) return;

@@ -1,3 +1,4 @@
+import { initialState } from "@olb/contract/domain";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   coverageLabel,
@@ -29,6 +30,7 @@ function response(value: unknown, status = 200): Response {
 
 function state(status: GameState["status"]): GameState {
   return {
+    ...initialState,
     status,
     inning: 1,
     half: "top",

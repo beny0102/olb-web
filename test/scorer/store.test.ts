@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "@olb/contract/types";
 import { foldStored, MemoryGameStore } from "../../src/lib/scorer/db";
-import { foldEvents } from "../../src/lib/scorer/fold";
+import { foldEvents } from "@olb/contract/domain";
 import { gameStart } from "../../src/lib/scorer/events";
 import { DEFAULT_RULES } from "../../src/lib/scorer/rules";
 import type { LocalGame } from "../../src/lib/scorer/types";

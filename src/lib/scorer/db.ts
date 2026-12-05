@@ -1,5 +1,5 @@
+import { foldGame, type GameState } from "@olb/contract/domain";
 import type { AnyEvent } from "./event";
-import { foldEvents, type GameState } from "./fold";
 import { normalizeRules } from "./rules";
 import type { LocalGame, StoredEvent } from "./types";
 
@@ -294,5 +294,7 @@ export class IndexedDbGameStore implements GameStore {
  * sequence, because the server may not have seen any of these events yet.
  */
 export function foldStored(events: StoredEvent[]): GameState {
-  return foldEvents(events.map(({ localSeq, event }) => ({ ...event, seq: localSeq })));
+  return foldGame(
+    events.map(({ localSeq, event }) => ({ ...event, seq: localSeq })),
+  );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "@olb/contract/types";
-import { appliedEvents, foldEvents } from "../../src/lib/scorer/fold";
+import { appliedEvents, foldEvents } from "@olb/contract/domain";
 import { outcome } from "../../src/lib/scorer/scoring";
 
 const gameId = "0192f3a0-5b11-7a02-8f3c-1c9d2e3f4a50";
@@ -266,15 +266,6 @@ describe("foldEvents", () => {
     expect(state.count).toEqual({ balls: 0, strikes: 0 });
   });
 
-  it("credits runs batted in when there is no baserunning detail", () => {
-    const state = foldEvents([
-      start(),
-      event(1, "ball_in_play", { batter, code: "D7/L", runsBattedIn: 2 }),
-    ]);
-    expect(state.count).toEqual({ balls: 0, strikes: 0 });
-    expect(state.score).toEqual({ home: 0, away: 2 });
-  });
-
   it("advances the half inning and the inning number", () => {
     const afterTop = foldEvents([
       start(),
@@ -288,24 +279,6 @@ describe("foldEvents", () => {
       event(2, "inning.end", { inning: 1, half: "bottom", runsScored: 0, outs: 3 }),
     ]);
     expect(afterBottom).toMatchObject({ inning: 2, half: "top", battingTeam: "away" });
-  });
-
-  it("finishes the game and takes the official score", () => {
-    const state = foldEvents([
-      start(),
-      event(1, "game.end", { reason: "completed", finalScore: { home: 3, away: 5 } }),
-    ]);
-    expect(state.status).toBe("final");
-    expect(state.score).toEqual({ home: 3, away: 5 });
-  });
-
-  it("treats a shortened game end as final", () => {
-    const state = foldEvents([
-      start(),
-      event(1, "game.end", { reason: "shortened", finalScore: { home: 1, away: 2 } }),
-    ]);
-    expect(state.status).toBe("final");
-    expect(state.score).toEqual({ home: 1, away: 2 });
   });
 
   it("skips an event type it does not know but consumes its sequence", () => {

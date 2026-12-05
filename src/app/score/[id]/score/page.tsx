@@ -35,7 +35,7 @@ import {
   substitution,
 } from "@/lib/scorer/events";
 import type { PitchPayload } from "@olb/contract/types";
-import type { GameState } from "@/lib/scorer/fold";
+import { nextPitchNo, outsAdded } from "@olb/contract/domain";
 import type { FinishReason } from "@/lib/scorer/finish";
 import { finishExplanation, finishMode, finishTitle } from "@/lib/scorer/finish";
 import type { ProposalPayload } from "@/lib/scorer/api";
@@ -52,16 +52,10 @@ import {
   regulationComplete,
   type RulesProfile,
 } from "@/lib/scorer/rules";
-import {
-  nextPitchNo,
-  outcome,
-  outsAdded,
-  runsThisHalf,
-  type OutcomeCode,
-} from "@/lib/scorer/scoring";
+import { outcome, type OutcomeCode } from "@/lib/scorer/scoring";
 import { useGame } from "@/lib/scorer/use-game";
 import type { StoredEvent } from "@/lib/scorer/types";
-import type { AnyEvent } from "@/lib/types";
+import type { AnyEvent, GameState } from "@/lib/types";
 
 type PitchCall = Extract<PitchPayload["call"], "B" | "C" | "S" | "F" | "T" | "H" | "I">;
 
@@ -157,10 +151,7 @@ export default function ScorePage() {
     }
     return map;
   }, [game]);
-  const pitcherPitches = useMemo(
-    () => (pitcher ? pitchCount(applied, pitcher.id) : 0),
-    [applied, pitcher],
-  );
+  const pitcherPitches = pitcher ? pitchCount(applied, pitcher.id) : 0;
   const pitchLimitReached =
     rules.pitchLimit !== null && pitcherPitches >= rules.pitchLimit;
   const previousBatter =
@@ -194,12 +185,11 @@ export default function ScorePage() {
     added: number,
   ): Promise<void> {
     if (!snapshot || before.outs + added < 3) return;
-    const runs = runsThisHalf(renumber(snapshot.events), snapshot.state);
     const ended = await append(
       inningEnd(id, 0, {
         inning: before.inning,
         half: before.half,
-        runsScored: runs,
+        runsScored: snapshot.state.runsThisHalf,
         outs: 3,
       }),
     );

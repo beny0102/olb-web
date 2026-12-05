@@ -1,3 +1,4 @@
+import { initialState } from "@olb/contract/domain";
 import { describe, expect, it } from "vitest";
 import {
   mergeEvents,
@@ -12,6 +13,7 @@ const PLAYER_A = "0192f3a2-0001-7000-8000-000000000001";
 const PLAYER_C = "0192f3a2-0001-7000-8000-000000000003";
 
 const STATE: GameState = {
+  ...initialState,
   status: "live",
   inning: 3,
   half: "bottom",
