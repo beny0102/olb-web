@@ -13,6 +13,7 @@ import {
   fetchLeagueStandings,
   fetchLeagueTeams,
 } from "./league-api";
+import { CONTRACT_VERSION } from "@olb/contract";
 import { APP_TIME_ZONE } from "./i18n/config";
 import type {
   AnyEvent,
@@ -32,7 +33,7 @@ import type { Translate } from "./i18n/types";
 import { displayFreeText } from "./privacy";
 import { isKnownEvent } from "./scorer/event";
 
-export const CONTRACT_VERSION = "0.1.0";
+export { CONTRACT_VERSION };
 
 export interface PortalGame {
   game: GameRecord;
