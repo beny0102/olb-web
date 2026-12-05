@@ -46,6 +46,7 @@ export function RedactionPanel({ token }: { token: string }) {
   const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchMessage, setSearchMessage] = useState<Message>(null);
+  const [searchedQuery, setSearchedQuery] = useState("");
   const [selected, setSelected] = useState<FreeTextHit | null>(null);
   const [reason, setReason] = useState("");
   const [redacting, setRedacting] = useState(false);
@@ -59,6 +60,7 @@ export function RedactionPanel({ token }: { token: string }) {
     event.preventDefault();
     const value = query.trim();
     setSearched(true);
+    setSearchedQuery(value);
     setSelected(null);
     setRedactMessage(null);
     if (value.length < 2) {
@@ -128,10 +130,9 @@ export function RedactionPanel({ token }: { token: string }) {
       setReason("");
       setHits((current) => withoutRedactedHit(current, hit));
       await loadRedactions(hit.gameId);
-      const value = query.trim();
-      if (value.length >= 2) {
+      if (searchedQuery.length >= 2) {
         try {
-          const result = await searchFreeText(token, value);
+          const result = await searchFreeText(token, searchedQuery);
           setHits(withoutRedactedHit(result.items, hit));
         } catch {
           // The redaction already succeeded; keep the locally filtered results.

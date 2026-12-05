@@ -38,7 +38,10 @@ export function ConfirmDialog({
     restoreRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = panelRef.current;
-    panel?.focus();
+    if (!panel) return;
+
+    const initial = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
+    (initial[initial.length - 1] ?? panel).focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -60,9 +63,9 @@ export function ConfirmDialog({
       const last = focusables[focusables.length - 1];
       if (!first || !last) return;
 
-      if (!panel.contains(document.activeElement)) {
+      if (!panel.contains(document.activeElement) || document.activeElement === panel) {
         event.preventDefault();
-        first.focus();
+        (event.shiftKey ? last : first).focus();
         return;
       }
       if (event.shiftKey && document.activeElement === first) {
