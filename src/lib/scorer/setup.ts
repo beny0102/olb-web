@@ -14,15 +14,21 @@ const POSITIONS: Player["position"][] = ["1", "2", "3", "4", "5", "6", "7", "8",
 
 /** The contract flattening of the scorer's nested rules profile. */
 function contractRules(rules: RulesProfile): ContractRulesProfile {
+  // `RulesProfile` allows extra fields, so the additive domain thresholds ride
+  // along in `game.start` and `normalizeRules` can restore them on reload.
   return {
     innings: rules.innings,
-    mercy: rules.mercy.enabled,
+    mercy: rules.mercy,
     inningLimit: rules.inningLimit,
     dh: rules.dh,
     courtesyRunner: rules.courtesyRunner,
     pitchLimit: rules.pitchLimit,
-    extraInningsPlacedRunner:
-      rules.extraInnings.enabled && rules.extraInnings.placedRunner,
+    extraInningsPlacedRunner: rules.extraInnings && rules.extraInningsPlacedRunner,
+    extraInnings: rules.extraInnings,
+    mercyRuns: rules.mercyRuns,
+    mercyAfterInning: rules.mercyAfterInning,
+    minimumInnings: rules.minimumInnings,
+    allowTies: rules.allowTies,
   };
 }
 

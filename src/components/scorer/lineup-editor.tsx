@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/i18n-provider";
 import { fieldingPosition } from "@/lib/scorer/roster";
+import { uuid7 } from "@/lib/scorer/uuid7";
 import type { FieldingPosition, Lineup, Player, RosterPlayer } from "@/lib/scorer/types";
 
 const POSITIONS: FieldingPosition[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "DH"];
@@ -18,7 +19,7 @@ interface LineupEditorProps {
   rosterError?: string | null;
 }
 
-/** Nine batting slots with a fielding position and one pitcher. */
+/** Nine to twelve batting slots with a fielding position and one pitcher. */
 export function LineupEditor({
   title,
   lineup,
@@ -41,6 +42,34 @@ export function LineupEditor({
       players: lineup.players.map((player) =>
         player.id === id ? { ...player, ...patch } : player,
       ),
+    });
+  }
+
+  function addBatter(): void {
+    if (lineup.players.length >= 12) return;
+    onChange({
+      ...lineup,
+      players: [
+        ...lineup.players,
+        {
+          id: uuid7(),
+          name: "",
+          position: "DH",
+          battingSlot: lineup.players.length + 1,
+        },
+      ],
+    });
+  }
+
+  function removeBatter(id: string): void {
+    if (lineup.players.length <= 9) return;
+    const players = lineup.players
+      .filter((player) => player.id !== id)
+      .map((player, index) => ({ ...player, battingSlot: index + 1 }));
+    onChange({
+      ...lineup,
+      players,
+      pitcherId: lineup.pitcherId === id ? "" : lineup.pitcherId,
     });
   }
 
@@ -70,7 +99,7 @@ export function LineupEditor({
 
       <fieldset disabled={disabled} className="px-space-md py-space-md">
         <div
-          className="mb-space-sm grid grid-cols-[1.75rem_minmax(0,1fr)_4.75rem] items-center gap-space-sm"
+          className="mb-space-sm grid grid-cols-[1.75rem_minmax(0,1fr)_4.75rem_2rem] items-center gap-space-sm"
           aria-hidden="true"
         >
           <span />
@@ -80,12 +109,13 @@ export function LineupEditor({
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">
             {t("scorer.lineup.positionShort")}
           </span>
+          <span />
         </div>
         <div className="space-y-space-sm">
           {lineup.players.map((player) => (
             <div
               key={player.id}
-              className="grid grid-cols-[1.75rem_minmax(0,1fr)_4.75rem] items-center gap-space-sm"
+              className="grid grid-cols-[1.75rem_minmax(0,1fr)_4.75rem_2rem] items-center gap-space-sm"
             >
               <span className="score-num font-tabular-stats text-tabular-stats text-ink-muted">
                 {player.battingSlot}
@@ -124,9 +154,35 @@ export function LineupEditor({
                   </option>
                 ))}
               </select>
+              {lineup.players.length > 9 ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={t("scorer.lineup.removeBatter", {
+                    slot: player.battingSlot,
+                  })}
+                  onClick={() => removeBatter(player.id)}
+                  className="min-h-12 rounded-none border border-line-strong font-body text-body-md text-ink hover:border-accent hover:text-accent disabled:opacity-60"
+                >
+                  −
+                </button>
+              ) : (
+                <span />
+              )}
             </div>
           ))}
         </div>
+
+        {lineup.players.length < 12 ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={addBatter}
+            className="mt-space-sm inline-flex min-h-12 w-full items-center justify-center rounded-none border border-dashed border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent disabled:opacity-60"
+          >
+            {t("scorer.lineup.addBatter")}
+          </button>
+        ) : null}
 
         <label className="mt-space-md block border-t border-line pt-space-md">
           <span className="font-label-caps text-label-caps uppercase text-ink-muted">

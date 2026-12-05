@@ -42,10 +42,10 @@ export function RulesCard({
       rules.innings === 1 ? "scorer.rules.summary.innings.one" : "scorer.rules.summary.innings.other",
       { count: rules.innings },
     );
-    const mercy = rules.mercy.enabled
+    const mercy = rules.mercy
       ? t("scorer.rules.summary.mercy", {
-          runs: rules.mercy.runs,
-          inning: rules.mercy.afterInning,
+          runs: rules.mercyRuns,
+          inning: rules.mercyAfterInning,
         })
       : t("scorer.rules.summary.noMercy");
     return t("scorer.rules.summary.line", {
@@ -153,18 +153,13 @@ export function RulesCard({
             <label className={CHECK_CLASS}>
               <input
                 type="checkbox"
-                checked={rules.mercy.enabled}
+                checked={rules.mercy}
                 disabled={disabled}
-                onChange={(event) =>
-                  onChange({
-                    ...rules,
-                    mercy: { ...rules.mercy, enabled: event.target.checked },
-                  })
-                }
+                onChange={(event) => patch({ mercy: event.target.checked })}
               />
               <span className="font-body text-body-md text-ink">{t("scorer.rules.mercy")}</span>
             </label>
-            {rules.mercy.enabled ? (
+            {rules.mercy ? (
               <div className="mt-space-sm grid gap-space-md sm:grid-cols-2">
                 <label className={LABEL_CLASS}>
                   {t("scorer.rules.runDifference")}
@@ -173,14 +168,9 @@ export function RulesCard({
                     min={1}
                     max={30}
                     inputMode="numeric"
-                    value={rules.mercy.runs}
+                    value={rules.mercyRuns}
                     disabled={disabled}
-                    onChange={(event) =>
-                      onChange({
-                        ...rules,
-                        mercy: { ...rules.mercy, runs: Number(event.target.value) },
-                      })
-                    }
+                    onChange={(event) => patch({ mercyRuns: Number(event.target.value) })}
                     className={FIELD_CLASS}
                   />
                 </label>
@@ -191,13 +181,10 @@ export function RulesCard({
                     min={1}
                     max={12}
                     inputMode="numeric"
-                    value={rules.mercy.afterInning}
+                    value={rules.mercyAfterInning}
                     disabled={disabled}
                     onChange={(event) =>
-                      onChange({
-                        ...rules,
-                        mercy: { ...rules.mercy, afterInning: Number(event.target.value) },
-                      })
+                      patch({ mercyAfterInning: Number(event.target.value) })
                     }
                     className={FIELD_CLASS}
                   />
@@ -210,33 +197,22 @@ export function RulesCard({
             <label className={CHECK_CLASS}>
               <input
                 type="checkbox"
-                checked={rules.extraInnings.enabled}
+                checked={rules.extraInnings}
                 disabled={disabled}
-                onChange={(event) =>
-                  onChange({
-                    ...rules,
-                    extraInnings: { ...rules.extraInnings, enabled: event.target.checked },
-                  })
-                }
+                onChange={(event) => patch({ extraInnings: event.target.checked })}
               />
               <span className="font-body text-body-md text-ink">
                 {t("scorer.rules.extraInnings")}
               </span>
             </label>
-            {rules.extraInnings.enabled ? (
+            {rules.extraInnings ? (
               <label className={`${CHECK_CLASS} ml-space-md`}>
                 <input
                   type="checkbox"
-                  checked={rules.extraInnings.placedRunner}
+                  checked={rules.extraInningsPlacedRunner}
                   disabled={disabled}
                   onChange={(event) =>
-                    onChange({
-                      ...rules,
-                      extraInnings: {
-                        ...rules.extraInnings,
-                        placedRunner: event.target.checked,
-                      },
-                    })
+                    patch({ extraInningsPlacedRunner: event.target.checked })
                   }
                 />
                 <span className="font-body text-body-md text-ink">

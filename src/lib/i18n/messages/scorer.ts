@@ -309,6 +309,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.proposal.outcome.SAC": "Sacrificio",
 
   "scorer.lineup.loadRoster": "Cargar plantilla",
+  "scorer.lineup.addBatter": "Agregar bateador",
+  "scorer.lineup.removeBatter": "Quitar bateador {slot}",
   "scorer.lineup.batter": "Bateador",
   "scorer.lineup.positionShort": "Pos.",
   "scorer.lineup.namePlaceholder": "Nombre",
@@ -317,10 +319,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.lineup.pitcher": "Pitcher",
   "scorer.lineup.pitcherAria": "{title}: pitcher",
   "scorer.lineup.choosePitcher": "Elegir pitcher",
-  "scorer.lineup.error.count": "La alineación debe tener exactamente 9 jugadores.",
+  "scorer.lineup.error.count": "La alineación debe tener entre 9 y 12 jugadores.",
   "scorer.lineup.error.duplicatePlayers": "Hay jugadores repetidos en la alineación.",
   "scorer.lineup.error.missingName": "Cada jugador necesita un nombre.",
-  "scorer.lineup.error.slotRange": "Los turnos al bate deben ser números enteros del 1 al 9.",
+  "scorer.lineup.error.slotRange": "Los turnos al bate deben ser números enteros del 1 al 12.",
   "scorer.lineup.error.duplicateSlots": "Hay turnos al bate repetidos.",
   "scorer.lineup.error.dhNotAllowed":
     "El bateador designado no está permitido con las reglas actuales.",
@@ -373,9 +375,18 @@ export const scorerEs: MessageCatalog = {
   "scorer.finish.explanation.completed":
     "{situation} El juego llegó al final reglamentario; el marcador queda cerrado y no admite más jugadas.",
   "scorer.finish.explanation.shortened":
-    "{situation} El juego no ha llegado a nueve entradas (ni a 8.5 con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.",
-  "scorer.finish.explanation.blocked":
-    "{situation} Un juego corto necesita al menos cinco entradas completas (o 4.5 con el equipo local por delante). Sigue anotando hasta llegar a esa distancia.",
+    "{situation} El juego no ha llegado a las entradas de regulación (ni a media entrada con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.",
+  "scorer.finish.explanation.blocked": "{situation} {reasons}",
+  "scorer.finish.reason.regulation": "Faltan entradas de regulación ({regulation}).",
+  "scorer.finish.reason.tie": "El juego está empatado; hacen falta entradas extra.",
+  "scorer.finish.reason.tieAllowed":
+    "El juego está empatado y las reglas permiten cerrarlo así; regístralo como juego corto.",
+  "scorer.finish.reason.homeMustBat": "El equipo local todavía debe batear.",
+  "scorer.finish.reason.noHalf": "Todavía no se ha cerrado media entrada.",
+  "scorer.finish.reason.minimum":
+    "Un juego corto necesita al menos {minimum} entradas oficiales.",
+  "scorer.finish.reason.tiedShortened": "Un juego corto no puede terminar empatado.",
+  "scorer.finish.reason.generic": "El juego todavía no puede cerrarse.",
 
   "scorer.lastPlay.empty": "Sin jugadas todavía",
   "scorer.lastPlay.start": "Inicio del juego",
@@ -877,6 +888,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.proposal.outcome.SAC": "Sacrifice",
 
   "scorer.lineup.loadRoster": "Load roster",
+  "scorer.lineup.addBatter": "Add batter",
+  "scorer.lineup.removeBatter": "Remove batter {slot}",
   "scorer.lineup.batter": "Batter",
   "scorer.lineup.positionShort": "Pos.",
   "scorer.lineup.namePlaceholder": "Name",
@@ -885,10 +898,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.lineup.pitcher": "Pitcher",
   "scorer.lineup.pitcherAria": "{title}: pitcher",
   "scorer.lineup.choosePitcher": "Choose pitcher",
-  "scorer.lineup.error.count": "The lineup must have exactly 9 players.",
+  "scorer.lineup.error.count": "The lineup must have between 9 and 12 players.",
   "scorer.lineup.error.duplicatePlayers": "There are duplicate players in the lineup.",
   "scorer.lineup.error.missingName": "Every player needs a name.",
-  "scorer.lineup.error.slotRange": "Batting slots must be whole numbers from 1 to 9.",
+  "scorer.lineup.error.slotRange": "Batting slots must be whole numbers from 1 to 12.",
   "scorer.lineup.error.duplicateSlots": "There are duplicate batting slots.",
   "scorer.lineup.error.dhNotAllowed": "The designated hitter is not allowed under the current rules.",
   "scorer.lineup.error.missingPitcher": "The lineup is missing its pitcher.",
@@ -937,9 +950,18 @@ export const scorerEn: MessageCatalog = {
   "scorer.finish.explanation.completed":
     "{situation} The game reached regulation; the score is closed and accepts no more plays.",
   "scorer.finish.explanation.shortened":
-    "{situation} The game has not reached nine innings (or 8.5 with the home team ahead). If you close it as a shortened game, the result is final and counts in the standings.",
-  "scorer.finish.explanation.blocked":
-    "{situation} A shortened game needs at least five complete innings (or 4.5 with the home team ahead). Keep scoring until it reaches that point.",
+    "{situation} The game has not reached the regulation innings (or a half inning with the home team ahead). If you close it as a shortened game, the result is final and counts in the standings.",
+  "scorer.finish.explanation.blocked": "{situation} {reasons}",
+  "scorer.finish.reason.regulation": "Regulation innings are still missing ({regulation}).",
+  "scorer.finish.reason.tie": "The game is tied; extra innings are required.",
+  "scorer.finish.reason.tieAllowed":
+    "The game is tied and the rules allow closing it that way; record it as shortened.",
+  "scorer.finish.reason.homeMustBat": "The home team must bat before the game can close.",
+  "scorer.finish.reason.noHalf": "No half inning has been completed yet.",
+  "scorer.finish.reason.minimum":
+    "A shortened game needs at least {minimum} official innings.",
+  "scorer.finish.reason.tiedShortened": "A shortened game cannot end in a tie.",
+  "scorer.finish.reason.generic": "The game cannot be closed yet.",
 
   "scorer.lastPlay.empty": "No plays yet",
   "scorer.lastPlay.start": "Game start",

@@ -53,6 +53,24 @@ describe("batterAt", () => {
   it("returns null for an empty lineup", () => {
     expect(batterAt({ ...lineup, players: [] }, 0)).toBeNull();
   });
+
+  it("rotates through ten, eleven and twelve hitters", () => {
+    for (const count of [10, 11, 12]) {
+      const extended: Lineup = {
+        ...lineup,
+        players: [
+          ...players.slice(0, 8),
+          ...Array.from({ length: count - 8 }, (_, index) =>
+            player(`extra-${count}-${index + 9}`, index + 9, index === 0 ? "9" : "DH"),
+          ),
+        ],
+        pitcherId: "p1",
+      };
+      expect(validateLineup(extended)).toEqual([]);
+      expect(batterAt(extended, count)?.id).toBe("p1");
+      expect(batterAt(extended, count - 1)?.id).toBe(`extra-${count}-${count}`);
+    }
+  });
 });
 
 describe("fielderAt", () => {
@@ -92,9 +110,9 @@ describe("validateLineup", () => {
     };
 
     const errors = validateLineup(broken);
-    expect(errors).toContain("La alineación debe tener exactamente 9 jugadores.");
+    expect(errors).toContain("La alineación debe tener entre 9 y 12 jugadores.");
     expect(errors).toContain("Hay jugadores repetidos en la alineación.");
-    expect(errors).toContain("Los turnos al bate deben ser números enteros del 1 al 9.");
+    expect(errors).toContain("Los turnos al bate deben ser números enteros del 1 al 12.");
     expect(errors).toContain(
       "El pitcher debe estar en el orden al bate o la alineación debe usar bateador designado (DH).",
     );

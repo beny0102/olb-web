@@ -1,6 +1,12 @@
+import {
+  finishEligibility,
+  finishMode as domainFinishMode,
+  regulationInnings,
+  type EffectiveRules,
+  type GameState,
+} from "@olb/contract/domain";
 import type { Translate } from "@/lib/i18n/types";
 import { localized } from "./messages";
-import type { GameState } from "./fold";
 
 /** How the current state may be closed, if at all. */
 export type FinishMode = "completed" | "shortened" | "blocked";
@@ -8,38 +14,9 @@ export type FinishMode = "completed" | "shortened" | "blocked";
 /** The two reasons the scorer can send when the operator closes a game. */
 export type FinishReason = Exclude<FinishMode, "blocked">;
 
-type FinishState = Pick<GameState, "inning" | "half" | "score">;
-
-/**
- * A game can be completed after nine full innings with a winner, after 8.5
- * innings when the home team is ahead, or on a walk-off in the bottom of the
- * ninth or later. Same rule the API applies before it accepts `game.end`.
- */
-export function canComplete(state: FinishState): boolean {
-  const { home, away } = state.score;
-  return (
-    (state.inning >= 10 && home !== away) ||
-    (state.half === "bottom" && state.inning >= 9 && home > away)
-  );
-}
-
-/**
- * A game can be shortened after five full innings, or after 4.5 innings when
- * the home team is ahead. Same rule the API applies before it accepts
- * `game.end` with `reason: "shortened"`.
- */
-export function canShorten(state: FinishState): boolean {
-  const { home, away } = state.score;
-  return (
-    state.inning >= 6 || (state.inning === 5 && state.half === "bottom" && home > away)
-  );
-}
-
-/** Which ending the current state allows. */
-export function finishMode(state: FinishState): FinishMode {
-  if (canComplete(state)) return "completed";
-  if (canShorten(state)) return "shortened";
-  return "blocked";
+/** Which ending the current state and rule profile allow. */
+export function finishMode(state: GameState, rules: EffectiveRules): FinishMode {
+  return domainFinishMode(state, rules);
 }
 
 function halfLabel(half: GameState["half"], t?: Translate): string {
@@ -50,7 +27,7 @@ function halfLabel(half: GameState["half"], t?: Translate): string {
   ).toLowerCase();
 }
 
-function situation(state: FinishState, t?: Translate): string {
+function situation(state: GameState, t?: Translate): string {
   return localized(
     t,
     "scorer.finish.situation",
@@ -85,12 +62,79 @@ export function finishTitle(mode: FinishMode, t?: Translate): string {
 }
 
 /**
+ * Translates the domain's blockers into the scorer's language. The domain owns
+ * the thresholds; this only maps each reason to copy with the configured
+ * regulation and minimum innings.
+ */
+function blockerText(reason: string, rules: EffectiveRules, t?: Translate): string {
+  const regulation = regulationInnings(rules);
+  if (reason.startsWith("Regulation is not complete")) {
+    return localized(
+      t,
+      "scorer.finish.reason.regulation",
+      `Faltan entradas de regulación (${regulation}).`,
+      { regulation },
+    );
+  }
+  if (reason.startsWith("The game is tied; extra innings")) {
+    return localized(
+      t,
+      "scorer.finish.reason.tie",
+      "El juego está empatado; hacen falta entradas extra.",
+    );
+  }
+  if (reason.startsWith("The game is tied")) {
+    return localized(
+      t,
+      "scorer.finish.reason.tieAllowed",
+      "El juego está empatado y las reglas permiten cerrarlo así; regístralo como juego corto.",
+    );
+  }
+  if (reason.startsWith("The home team must bat")) {
+    return localized(
+      t,
+      "scorer.finish.reason.homeMustBat",
+      "El equipo local todavía debe batear.",
+    );
+  }
+  if (reason.startsWith("No half inning has been completed")) {
+    return localized(
+      t,
+      "scorer.finish.reason.noHalf",
+      "Todavía no se ha cerrado media entrada.",
+    );
+  }
+  if (reason.startsWith("A shortened game needs at least")) {
+    return localized(
+      t,
+      "scorer.finish.reason.minimum",
+      `Un juego corto necesita al menos ${rules.minimumInnings} entradas oficiales.`,
+      { minimum: rules.minimumInnings },
+    );
+  }
+  if (reason.startsWith("A shortened game cannot end in a tie")) {
+    return localized(
+      t,
+      "scorer.finish.reason.tiedShortened",
+      "Un juego corto no puede terminar empatado.",
+    );
+  }
+  return localized(
+    t,
+    "scorer.finish.reason.generic",
+    "El juego todavía no puede cerrarse.",
+  );
+}
+
+/**
  * Dialog body. Always states the current inning, half and score, so the
- * operator sees exactly what is being closed before confirming.
+ * operator sees exactly what is being closed before confirming. A blocked
+ * ending lists the domain's reasons instead of a fixed innings threshold.
  */
 export function finishExplanation(
-  state: FinishState,
+  state: GameState,
   mode: FinishMode,
+  rules: EffectiveRules,
   t?: Translate,
 ): string {
   const situationText = situation(state, t);
@@ -106,15 +150,19 @@ export function finishExplanation(
       return localized(
         t,
         "scorer.finish.explanation.shortened",
-        `${situationText} El juego no ha llegado a nueve entradas (ni a 8.5 con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.`,
+        `${situationText} El juego no ha llegado a las entradas de regulación (ni a media entrada con el equipo local por delante). Si lo cierras como juego corto, el resultado es definitivo y cuenta en la clasificación.`,
         { situation: situationText },
       );
-    default:
+    default: {
+      const reasons = finishEligibility(state, rules).reasons
+        .map((reason) => blockerText(reason, rules, t))
+        .join(" ");
       return localized(
         t,
         "scorer.finish.explanation.blocked",
-        `${situationText} Un juego corto necesita al menos cinco entradas completas (o 4.5 con el equipo local por delante). Sigue anotando hasta llegar a esa distancia.`,
-        { situation: situationText },
+        `${situationText} ${reasons}`,
+        { situation: situationText, reasons },
       );
+    }
   }
 }

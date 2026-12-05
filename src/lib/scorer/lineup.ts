@@ -1,22 +1,34 @@
+import { batterAt as lineupBatterAt } from "@olb/contract/domain";
 import type { Translate } from "@/lib/i18n/types";
 import { localized } from "./messages";
 import { DEFAULT_RULES, type RulesProfile } from "./rules";
 import type { FieldingPosition, Lineup, Player } from "./types";
 
-/** The nine batters in plate-appearance order. */
+/** The batters in plate-appearance order. */
 export function battingOrder(lineup: Lineup): Player[] {
   return [...lineup.players].sort((a, b) => a.battingSlot - b.battingSlot);
 }
 
 /**
- * The batter for a zero-based plate appearance. The order wraps every nine
- * hitters, so the scorer never has to type the next name by hand.
+ * The batter for a zero-based plate appearance. The shared domain rotates
+ * through the whole order, whether it has 9, 10, 11 or 12 hitters.
  */
 export function batterAt(lineup: Lineup, plateAppearance: number): Player | null {
   const order = battingOrder(lineup);
   if (order.length === 0) return null;
-  const index = ((Math.trunc(plateAppearance) % 9) + 9) % 9;
-  return order[index] ?? null;
+  const playerId = lineupBatterAt(
+    {
+      battingOrder: order.map((player) => ({
+        player: player.id,
+        position:
+          player.position === "PH" || player.position === "PR"
+            ? "DH"
+            : player.position,
+      })),
+    },
+    plateAppearance,
+  );
+  return order.find((player) => player.id === playerId) ?? null;
 }
 
 /** The player currently playing a fielding position, or null when empty. */
@@ -39,12 +51,12 @@ export function validateLineup(
   const errors: string[] = [];
   const players = lineup.players;
 
-  if (players.length !== 9) {
+  if (players.length < 9 || players.length > 12) {
     errors.push(
       localized(
         t,
         "scorer.lineup.error.count",
-        "La alineación debe tener exactamente 9 jugadores.",
+        "La alineación debe tener entre 9 y 12 jugadores.",
       ),
     );
   }
@@ -62,12 +74,12 @@ export function validateLineup(
   }
 
   const slots = players.map((player) => player.battingSlot);
-  if (slots.some((slot) => !Number.isInteger(slot) || slot < 1 || slot > 9)) {
+  if (slots.some((slot) => !Number.isInteger(slot) || slot < 1 || slot > 12)) {
     errors.push(
       localized(
         t,
         "scorer.lineup.error.slotRange",
-        "Los turnos al bate deben ser números enteros del 1 al 9.",
+        "Los turnos al bate deben ser números enteros del 1 al 12.",
       ),
     );
   }

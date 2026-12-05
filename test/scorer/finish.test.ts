@@ -1,112 +1,146 @@
+import {
+  DEFAULT_RULES,
+  finishEligibility,
+  initialState,
+  type GameState,
+} from "@olb/contract/domain";
 import { describe, expect, it } from "vitest";
 import {
-  canComplete,
-  canShorten,
   finishExplanation,
   finishMode,
   finishTitle,
 } from "../../src/lib/scorer/finish";
-import { initialState, type GameState } from "../../src/lib/scorer/fold";
+import type { RulesProfile } from "../../src/lib/scorer/rules";
 
-function state(overrides: Partial<GameState> = {}): GameState {
-  return { ...initialState, status: "live", ...overrides };
+function rows(
+  count: number,
+  score: { home: number; away: number },
+  topOnly = false,
+): GameState["linescore"]["innings"] {
+  const innings: GameState["linescore"]["innings"] = Array.from(
+    { length: count },
+    (_, index) => ({
+      inning: index + 1,
+      away: 0,
+      home: 0,
+    }),
+  );
+  if (topOnly && innings.length > 0) {
+    innings[innings.length - 1] = {
+      inning: innings.length,
+      away: score.away,
+      home: null,
+    };
+  }
+  return innings;
 }
 
-describe("canComplete", () => {
-  it("allows completing after nine full innings with a winner", () => {
-    expect(canComplete(state({ inning: 10, half: "top", score: { home: 5, away: 3 } }))).toBe(
-      true,
-    );
-  });
+function state(
+  closed: number,
+  score: { home: number; away: number },
+  options: { topOnly?: boolean; inning?: number; half?: GameState["half"] } = {},
+): GameState {
+  const innings = rows(closed, score, options.topOnly);
+  return {
+    ...initialState,
+    status: "live",
+    inning: options.inning ?? closed + 1,
+    half: options.half ?? "top",
+    score,
+    linescore: {
+      innings,
+      awayTotal: score.away,
+      homeTotal: score.home,
+      hasData: innings.length > 0,
+    },
+  };
+}
 
-  it("allows completing after 8.5 innings when the home team is ahead", () => {
-    expect(
-      canComplete(state({ inning: 9, half: "bottom", score: { home: 4, away: 2 } })),
-    ).toBe(true);
-  });
-
-  it("allows a walk-off in the bottom of the ninth", () => {
-    expect(
-      canComplete(state({ inning: 9, half: "bottom", score: { home: 3, away: 2 } })),
-    ).toBe(true);
-  });
-
-  it("blocks a tie after nine innings", () => {
-    expect(
-      canComplete(state({ inning: 10, half: "top", score: { home: 3, away: 3 } })),
-    ).toBe(false);
-  });
-
-  it("blocks the bottom of the ninth while the home team is behind", () => {
-    expect(
-      canComplete(state({ inning: 9, half: "bottom", score: { home: 1, away: 2 } })),
-    ).toBe(false);
-  });
-
-  it("blocks the top of the ninth, before the half is complete", () => {
-    expect(
-      canComplete(state({ inning: 9, half: "top", score: { home: 3, away: 2 } })),
-    ).toBe(false);
-  });
-});
-
-describe("canShorten", () => {
-  it("allows shortening after six full innings", () => {
-    expect(canShorten(state({ inning: 6, half: "top" }))).toBe(true);
-  });
-
-  it("allows shortening after 4.5 innings when the home team is ahead", () => {
-    expect(
-      canShorten(state({ inning: 5, half: "bottom", score: { home: 2, away: 1 } })),
-    ).toBe(true);
-  });
-
-  it("blocks shortening in the top of the fifth", () => {
-    expect(canShorten(state({ inning: 5, half: "top" }))).toBe(false);
-  });
-
-  it("blocks shortening in the bottom of the fifth with a tie", () => {
-    expect(
-      canShorten(state({ inning: 5, half: "bottom", score: { home: 2, away: 2 } })),
-    ).toBe(false);
-  });
-
-  it("blocks shortening after 4.5 innings with the home team behind", () => {
-    expect(
-      canShorten(state({ inning: 5, half: "bottom", score: { home: 1, away: 2 } })),
-    ).toBe(false);
-  });
-
-  it("blocks shortening in the first inning of a scoreless game", () => {
-    const opening = state({ inning: 1, half: "top", score: { home: 0, away: 0 } });
-    expect(canShorten(opening)).toBe(false);
-    expect(canComplete(opening)).toBe(false);
-    expect(finishMode(opening)).toBe("blocked");
-  });
-});
+function rules(overrides: Partial<RulesProfile> = {}): RulesProfile {
+  return { ...DEFAULT_RULES, ...overrides };
+}
 
 describe("finishMode", () => {
-  it("prefers completed when both endings are possible", () => {
+  it("completes after nine full innings with a winner", () => {
+    expect(finishMode(state(9, { home: 5, away: 3 }), rules())).toBe("completed");
+  });
+
+  it("completes after 8.5 innings when the home team is ahead", () => {
     expect(
-      finishMode(state({ inning: 9, half: "bottom", score: { home: 5, away: 1 } })),
+      finishMode(
+        state(9, { home: 4, away: 2 }, { topOnly: true, inning: 9, half: "bottom" }),
+        rules(),
+      ),
     ).toBe("completed");
   });
 
-  it("returns shortened after six innings without a regulation ending", () => {
-    expect(finishMode(state({ inning: 6, half: "top", score: { home: 1, away: 3 } }))).toBe(
-      "shortened",
-    );
+  it("completes a walk-off in the bottom of the ninth", () => {
+    expect(
+      finishMode(
+        state(9, { home: 3, away: 2 }, { inning: 9, half: "bottom" }),
+        rules(),
+      ),
+    ).toBe("completed");
   });
 
-  it("returns blocked before five innings", () => {
-    expect(finishMode(state({ inning: 5, half: "top", score: { home: 1, away: 0 } }))).toBe(
-      "blocked",
-    );
+  it("blocks a tie after nine innings", () => {
+    expect(finishMode(state(9, { home: 3, away: 3 }), rules())).toBe("blocked");
+  });
+
+  it("blocks completing from the top of the ninth", () => {
+    const open = state(8, { home: 0, away: 1 }, { inning: 9, half: "top" });
+    expect(finishEligibility(open, rules()).canComplete).toBe(false);
+  });
+
+  it("shortens after six full innings", () => {
+    expect(finishMode(state(6, { home: 1, away: 3 }), rules())).toBe("shortened");
+  });
+
+  it("shortens after 4.5 innings when the home team is ahead", () => {
+    expect(
+      finishMode(
+        state(5, { home: 2, away: 1 }, { topOnly: true, inning: 5, half: "bottom" }),
+        rules(),
+      ),
+    ).toBe("shortened");
+  });
+
+  it("blocks shortening during the top of the fifth", () => {
+    expect(
+      finishMode(state(4, { home: 1, away: 0 }, { inning: 5, half: "top" }), rules()),
+    ).toBe("blocked");
+  });
+
+  it("blocks shortening below the minimum", () => {
+    expect(
+      finishMode(state(4, { home: 1, away: 0 }, { inning: 5, half: "bottom" }), rules()),
+    ).toBe("blocked");
+  });
+
+  it("completes a custom seven-inning game once regulation is closed", () => {
+    expect(
+      finishMode(state(7, { home: 2, away: 1 }), rules({ innings: 7 })),
+    ).toBe("completed");
+  });
+
+  it("shortens a custom seven-inning game after six full innings", () => {
+    expect(
+      finishMode(state(6, { home: 1, away: 2 }), rules({ innings: 7 })),
+    ).toBe("shortened");
+  });
+
+  it("applies the configured mercy threshold before the minimum", () => {
+    expect(
+      finishMode(
+        state(4, { home: 10, away: 0 }, { inning: 5, half: "bottom" }),
+        rules({ mercy: true, mercyRuns: 10, mercyAfterInning: 4 }),
+      ),
+    ).toBe("shortened");
   });
 });
 
 describe("finish copy", () => {
-  const current = state({ inning: 6, half: "top", score: { home: 3, away: 1 } });
+  const current = state(6, { home: 3, away: 1 }, { inning: 6, half: "top" });
 
   it("titles each ending", () => {
     expect(finishTitle("completed")).toBe("Finalizar juego");
@@ -116,16 +150,22 @@ describe("finish copy", () => {
 
   it("states the inning, half and score in every explanation", () => {
     for (const mode of ["completed", "shortened", "blocked"] as const) {
-      const text = finishExplanation(current, mode);
+      const text = finishExplanation(current, mode, rules());
       expect(text).toContain("Entrada 6 · alta");
       expect(text).toContain("visitante 1 — local 3");
     }
   });
 
-  it("explains the shortened ending and the minimum distance", () => {
-    expect(finishExplanation(current, "shortened")).toContain("nueve entradas");
-    expect(finishExplanation(current, "shortened")).toContain("juego corto");
-    expect(finishExplanation(current, "blocked")).toContain("cinco entradas");
-    expect(finishExplanation(current, "blocked")).toContain("4.5");
+  it("explains the shortened ending without hardcoding nine innings", () => {
+    const text = finishExplanation(current, "shortened", rules());
+    expect(text).toContain("entradas de regulación");
+    expect(text).toContain("juego corto");
+  });
+
+  it("lists the domain blockers for a blocked ending", () => {
+    const early = state(4, { home: 1, away: 0 }, { inning: 5, half: "top" });
+    const text = finishExplanation(early, "blocked", rules());
+    expect(text).toContain("entradas de regulación");
+    expect(text).toContain("al menos 5");
   });
 });

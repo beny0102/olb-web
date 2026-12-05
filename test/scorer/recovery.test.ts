@@ -343,6 +343,6 @@ describe("canStartGame", () => {
 
     expect(
       lineupStartErrors(short, "Marlins", DEFAULT_RULES),
-    ).toContain("La alineación debe tener exactamente 9 jugadores.");
+    ).toContain("La alineación debe tener entre 9 y 12 jugadores.");
   });
 });

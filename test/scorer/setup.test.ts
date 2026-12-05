@@ -96,12 +96,17 @@ describe("buildStartEvents", () => {
     });
     expect(start?.type === "game.start" && start.payload.rules).toEqual({
       innings: DEFAULT_RULES.innings,
-      mercy: DEFAULT_RULES.mercy.enabled,
+      mercy: DEFAULT_RULES.mercy,
       inningLimit: DEFAULT_RULES.inningLimit,
       dh: DEFAULT_RULES.dh,
       courtesyRunner: DEFAULT_RULES.courtesyRunner,
       pitchLimit: DEFAULT_RULES.pitchLimit,
-      extraInningsPlacedRunner: false,
+      extraInningsPlacedRunner: DEFAULT_RULES.extraInningsPlacedRunner,
+      extraInnings: DEFAULT_RULES.extraInnings,
+      mercyRuns: DEFAULT_RULES.mercyRuns,
+      mercyAfterInning: DEFAULT_RULES.mercyAfterInning,
+      minimumInnings: DEFAULT_RULES.minimumInnings,
+      allowTies: DEFAULT_RULES.allowTies,
     });
   });
 

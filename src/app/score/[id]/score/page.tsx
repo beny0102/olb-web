@@ -35,7 +35,14 @@ import {
   substitution,
 } from "@/lib/scorer/events";
 import type { PitchPayload } from "@olb/contract/types";
-import { nextPitchNo, outsAdded } from "@olb/contract/domain";
+import {
+  mercyReached,
+  nextPitchNo,
+  outsAdded,
+  pitchCount,
+  placedRunnerEligible,
+  regulationComplete,
+} from "@olb/contract/domain";
 import type { FinishReason } from "@/lib/scorer/finish";
 import { finishExplanation, finishMode, finishTitle } from "@/lib/scorer/finish";
 import type { ProposalPayload } from "@/lib/scorer/api";
@@ -46,10 +53,6 @@ import { uuid7 } from "@/lib/scorer/uuid7";
 import {
   courtesyRunnerOptions,
   DEFAULT_RULES,
-  mercyReached,
-  pitchCount,
-  placedRunnerEligible,
-  regulationComplete,
   type RulesProfile,
 } from "@/lib/scorer/rules";
 import { outcome, type OutcomeCode } from "@/lib/scorer/scoring";
@@ -74,7 +77,11 @@ type EndBanner =
 /** What the inning end just triggered. Mercy wins when both rules apply. */
 function bannerFor(state: GameState, rules: RulesProfile): EndBanner | null {
   if (mercyReached(state, rules)) {
-    return { kind: "mercy", runs: rules.mercy.runs, afterInning: rules.mercy.afterInning };
+    return {
+      kind: "mercy",
+      runs: rules.mercyRuns,
+      afterInning: rules.mercyAfterInning,
+    };
   }
   if (regulationComplete(state, rules)) return { kind: "regulation" };
   return null;
@@ -151,7 +158,7 @@ export default function ScorePage() {
     }
     return map;
   }, [game]);
-  const pitcherPitches = pitcher ? pitchCount(applied, pitcher.id) : 0;
+  const pitcherPitches = pitcher && state ? pitchCount(state, pitcher.id) : 0;
   const pitchLimitReached =
     rules.pitchLimit !== null && pitcherPitches >= rules.pitchLimit;
   const previousBatter =
@@ -159,7 +166,7 @@ export default function ScorePage() {
       ? batterAt(battingLineup, plateAppearances - 1)
       : null;
   const canPlaceRunner =
-    state !== null && placedRunnerEligible(state, rules, applied);
+    state !== null && placedRunnerEligible(state, rules);
   const courtesyOptions =
     state && battingLineup
       ? courtesyRunnerOptions(state, battingLineup, batter?.id ?? null)
@@ -556,7 +563,7 @@ export default function ScorePage() {
   const half = t(state.half === "top" ? "scorer.half.top" : "scorer.half.bottom");
   const finished = isFinished(state.status);
   const suspended = state.status === "suspended";
-  const closing = finishMode(state);
+  const closing = finishMode(state, rules);
   const hasStart = events.some((entry) => entry.event.type === "game.start");
   const subtitle = finished
     ? t("scorer.score.final")
@@ -729,7 +736,7 @@ export default function ScorePage() {
                         {t("scorer.score.inningSubtitle", { inning: state.inning, half })}
                       </p>
                       <p className="mt-space-xs font-body text-body-md text-ink-muted">
-                        {finishExplanation(state, closing, t)}
+                        {finishExplanation(state, closing, rules, t)}
                       </p>
                       <div className="mt-space-md flex flex-wrap gap-space-sm">
                         {closing === "completed" ? (
