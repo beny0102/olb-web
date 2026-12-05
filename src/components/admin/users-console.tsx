@@ -11,7 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { useI18n } from "@/components/i18n-provider";
-import { passwordPolicyErrorMessage } from "@/lib/password-policy";
+import {
+  PASSWORD_MAX_LENGTH,
+  passwordPolicyErrorMessage,
+} from "@/lib/password-policy";
 import {
   ADMIN_TOKEN_KEY,
   type AdminIdentity,
@@ -486,6 +489,7 @@ function CreateUserCard({
             id="user-password"
             type="password"
             autoComplete="new-password"
+            maxLength={PASSWORD_MAX_LENGTH}
             value={values.password}
             onChange={(event) => update("password", event.target.value)}
             className={INPUT}
@@ -1022,6 +1026,7 @@ function UsersTable({
                                     id={`password-${user.id}`}
                                     type="password"
                                     autoComplete="new-password"
+                                    maxLength={PASSWORD_MAX_LENGTH}
                                     value={passwordValue}
                                     onChange={(event) => setPasswordValue(event.target.value)}
                                     className={INPUT}

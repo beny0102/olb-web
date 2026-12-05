@@ -7,6 +7,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ADMIN_TOKEN_KEY } from "@/lib/admin";
 import { AdminApiError, adminApiBase, login } from "@/lib/admin-api";
+import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import {
   SETUP_PASSWORD_MIN_LENGTH,
   setupErrorMessage,
@@ -505,6 +506,7 @@ export default function SetupPage() {
                       type="password"
                       autoComplete="new-password"
                       minLength={SETUP_PASSWORD_MIN_LENGTH}
+                      maxLength={PASSWORD_MAX_LENGTH}
                       required
                       aria-invalid={errors.adminPassword ? true : undefined}
                       aria-describedby={
@@ -530,6 +532,7 @@ export default function SetupPage() {
                       type="password"
                       autoComplete="new-password"
                       minLength={SETUP_PASSWORD_MIN_LENGTH}
+                      maxLength={PASSWORD_MAX_LENGTH}
                       required
                       aria-invalid={errors.confirmPassword ? true : undefined}
                       aria-describedby={
