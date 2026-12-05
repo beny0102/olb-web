@@ -274,6 +274,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.ejection.namePlaceholder": "Nombre de la persona",
   "scorer.ejection.reason": "Motivo",
   "scorer.ejection.reasonPlaceholder": "Motivo de la expulsión",
+  "scorer.ejection.reasonHint":
+    "No escribas nombres de jugadores en notas; usa número o posición.",
   "scorer.ejection.eject": "Expulsar",
 
   "scorer.proposals.title": "Propuestas del verificador",
@@ -831,6 +833,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.ejection.namePlaceholder": "Person's name",
   "scorer.ejection.reason": "Reason",
   "scorer.ejection.reasonPlaceholder": "Reason for the ejection",
+  "scorer.ejection.reasonHint":
+    "Do not write player names in notes; use a number or position.",
   "scorer.ejection.eject": "Eject",
 
   "scorer.proposals.title": "Verifier proposals",

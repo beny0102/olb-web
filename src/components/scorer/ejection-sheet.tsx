@@ -133,6 +133,9 @@ export function EjectionSheet({
             className={fieldClass}
             placeholder={t("scorer.ejection.reasonPlaceholder")}
           />
+          <span className="mt-space-xs block font-body text-body-sm text-ink-muted">
+            {t("scorer.ejection.reasonHint")}
+          </span>
         </label>
       </div>
 
