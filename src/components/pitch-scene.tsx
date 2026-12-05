@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { PitchSample } from "@/lib/pitch-track";
+import { PITCH_PALETTE } from "@/theme/palette";
 
 function toThree([x, y, z]: [number, number, number]): THREE.Vector3 {
   // Contract: +x toward first base, +y toward center field, +z up.
@@ -43,17 +44,17 @@ function Field() {
     <group>
       <mesh rotation-x={-Math.PI / 2} position-y={0}>
         <planeGeometry args={[90, 90]} />
-        <meshStandardMaterial color="#0e3524" roughness={1} />
+        <meshStandardMaterial color={PITCH_PALETTE.field} roughness={1} />
       </mesh>
 
-      <gridHelper args={[80, 40, "#1d5138", "#15402c"]} position-y={0.002} />
+      <gridHelper args={[80, 40, PITCH_PALETTE.grid, PITCH_PALETTE.gridAlt]} position-y={0.002} />
 
       <mesh geometry={plate} rotation-x={-Math.PI / 2} position-y={0.012}>
-        <meshStandardMaterial color="#e8e2cf" roughness={0.8} />
+        <meshStandardMaterial color={PITCH_PALETTE.plate} roughness={0.8} />
       </mesh>
 
       <lineSegments geometry={strikeZone} position={[0, 0.75, -0.05]}>
-        <lineBasicMaterial color="#e06a45" transparent opacity={0.85} />
+        <lineBasicMaterial color={PITCH_PALETTE.line} transparent opacity={0.85} />
       </lineSegments>
 
       {[-1, 1].map((side) => (
@@ -63,7 +64,7 @@ function Field() {
           position={[side * 0.95, 0.006, 0.75]}
         >
           <planeGeometry args={[1.2, 1.8]} />
-          <meshBasicMaterial color="#d9d2bd" transparent opacity={0.25} />
+          <meshBasicMaterial color={PITCH_PALETTE.chalk} transparent opacity={0.25} />
         </mesh>
       ))}
 
@@ -74,21 +75,21 @@ function Field() {
           rotation-y={side * -Math.PI / 4}
         >
           <boxGeometry args={[0.06, 0.002, 30]} />
-          <meshBasicMaterial color="#d9d2bd" transparent opacity={0.28} />
+          <meshBasicMaterial color={PITCH_PALETTE.chalk} transparent opacity={0.28} />
         </mesh>
       ))}
 
       <mesh position={[0, 0.1, -18.44]}>
         <cylinderGeometry args={[2.7, 2.7, 0.2, 48]} />
-        <meshStandardMaterial color="#174a32" roughness={1} />
+        <meshStandardMaterial color={PITCH_PALETTE.mound} roughness={1} />
       </mesh>
 
       <mesh position={[0, 0.22, -18.44]}>
         <boxGeometry args={[0.61, 0.04, 0.15]} />
-        <meshStandardMaterial color="#e8e2cf" />
+        <meshStandardMaterial color={PITCH_PALETTE.plate} />
       </mesh>
 
-      <pointLight position={[0, 1.4, 0.4]} intensity={0.7} distance={4} color="#f2d8b0" />
+      <pointLight position={[0, 1.4, 0.4]} intensity={0.7} distance={4} color={PITCH_PALETTE.warmLight} />
     </group>
   );
 }
@@ -105,7 +106,7 @@ function PitchPath({ samples, replayKey }: { samples: PitchSample[]; replayKey: 
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
     geometry.setDrawRange(0, 1);
     const material = new THREE.LineBasicMaterial({
-      color: "#e06a45",
+      color: PITCH_PALETTE.line,
       transparent: true,
       opacity: 0.55,
     });
@@ -144,8 +145,8 @@ function PitchPath({ samples, replayKey }: { samples: PitchSample[]; replayKey: 
       <mesh ref={ball} position={[0, 0.75, 0]}>
         <sphereGeometry args={[0.045, 24, 24]} />
         <meshStandardMaterial
-          color="#f5ead2"
-          emissive="#e0cba0"
+          color={PITCH_PALETTE.ball}
+          emissive={PITCH_PALETTE.ballEmissive}
           emissiveIntensity={0.35}
           roughness={0.5}
         />
@@ -170,7 +171,7 @@ export default function PitchScene({
       >
         <ambientLight intensity={0.55} />
         <directionalLight position={[6, 10, 4]} intensity={1.35} />
-        <directionalLight position={[-6, 6, -8]} intensity={0.5} color="#9fd4b4" />
+        <directionalLight position={[-6, 6, -8]} intensity={0.5} color={PITCH_PALETTE.coolLight} />
         <CameraRig />
         <Field />
         <PitchPath samples={samples} replayKey={replayKey} />

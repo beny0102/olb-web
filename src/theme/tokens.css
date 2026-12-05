@@ -20,6 +20,23 @@
   --olb-line-strong: #cbd2dc;
   --olb-table-head: #f1f3f5;
   --olb-table-alt: #fafbfc;
+
+  /*
+   * Pitch scene. WebGL materials cannot read CSS variables, so these values
+   * are mirrored in `src/theme/palette.ts`; `test/theme-palette.test.ts`
+   * fails when the two drift.
+   */
+  --olb-pitch-field: #0e3524;
+  --olb-pitch-grid: #1d5138;
+  --olb-pitch-grid-alt: #15402c;
+  --olb-pitch-plate: #e8e2cf;
+  --olb-pitch-line: #e06a45;
+  --olb-pitch-chalk: #d9d2bd;
+  --olb-pitch-mound: #174a32;
+  --olb-pitch-warm-light: #f2d8b0;
+  --olb-pitch-ball: #f5ead2;
+  --olb-pitch-ball-emissive: #e0cba0;
+  --olb-pitch-cool-light: #9fd4b4;
   --olb-font-display: var(--font-barlow), "Arial Narrow", sans-serif;
   --olb-font-body: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;
   --olb-font-label-caps: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;

@@ -4,6 +4,7 @@ import { ScoreOfflineNotice } from "@/components/score/offline-notice";
 import { ScorePwaRegister } from "@/components/score/pwa-register";
 import { getI18n } from "@/lib/i18n/server";
 import { SCORE_MANIFEST_PATH } from "@/lib/score";
+import { THEME_COLORS } from "@/theme/palette";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#111b31",
+  themeColor: THEME_COLORS.band,
 };
 
 /**
