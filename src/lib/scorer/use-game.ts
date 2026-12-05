@@ -5,6 +5,7 @@ import type { Event } from "@olb/contract/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Translate } from "@/lib/i18n/types";
 import { foldStored } from "./db";
+import { type AnyEvent } from "./event";
 import { gameEnd, voidEvent } from "./events";
 import type { FinishReason } from "./finish";
 import { type GameState, type TeamSide } from "./fold";
@@ -27,7 +28,7 @@ export interface GameSnapshot {
   pending: number;
 }
 
-function renumber(events: readonly StoredEvent[]): Event[] {
+function renumber(events: readonly StoredEvent[]): AnyEvent[] {
   return events.map(({ localSeq, event }) => ({ ...event, seq: localSeq }));
 }
 

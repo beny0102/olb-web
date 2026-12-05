@@ -346,4 +346,37 @@ describe("revisions and voids", () => {
     expect(state.count).toEqual({ balls: 0, strikes: 0 });
     expect(state.lastSeq).toBe(2);
   });
+
+  it("voids by target id when local and server sequences differ", () => {
+    const original = pitch(1, "B");
+    const unrelated = pitch(2, "S");
+    const amendment = event(3, "amendment", {
+      targetId: original.id,
+      targetSeq: original.seq,
+      reason: "data_entry",
+      replacement: null,
+    });
+
+    // The log this device wrote: the target is local #1 and the amendment
+    // names it by id and by the local cursor.
+    const local = foldEvents([start(), original, unrelated, amendment]);
+    expect(local.count).toEqual({ balls: 0, strikes: 1 });
+
+    // The same events after another device interleaved its own plays: the
+    // target is server #5, the unrelated pitch is server #1, and the stale
+    // `targetSeq` still points at #1. The id must win.
+    const serverOrder = [
+      start(),
+      { ...unrelated, seq: 1 },
+      { ...original, seq: 5 },
+      { ...amendment, seq: 6 },
+    ];
+    expect(appliedEvents(serverOrder).map((entry) => entry.id)).toEqual([
+      serverOrder[0]!.id,
+      serverOrder[1]!.id,
+      serverOrder[3]!.id,
+    ]);
+    expect(foldEvents(serverOrder).count).toEqual({ balls: 0, strikes: 1 });
+    expect(foldEvents(serverOrder).lastSeq).toBe(6);
+  });
 });

@@ -15,6 +15,7 @@ import {
 } from "./league-api";
 import { APP_TIME_ZONE } from "./i18n/config";
 import type {
+  AnyEvent,
   Event,
   GameRecord,
   GameState,
@@ -29,13 +30,14 @@ import type {
 } from "./types";
 import type { Translate } from "./i18n/types";
 import { displayFreeText } from "./privacy";
+import { isKnownEvent } from "./scorer/event";
 
 export const CONTRACT_VERSION = "0.1.0";
 
 export interface PortalGame {
   game: GameRecord;
   state: GameState | null;
-  events: Event[];
+  events: AnyEvent[];
   league?: LeagueGame;
 }
 
@@ -281,6 +283,7 @@ export function ledgerGames(games: readonly PortalGame[]): PortalGame[] {
 export function lastEvent(entry: PortalGame): Event | null {
   let latest: Event | null = null;
   for (const event of entry.events) {
+    if (!isKnownEvent(event)) continue;
     if (!latest || event.seq > latest.seq) latest = event;
   }
   return latest;
@@ -289,7 +292,8 @@ export function lastEvent(entry: PortalGame): Event | null {
 export function lastPitch(entry: PortalGame): Event | null {
   for (let index = entry.events.length - 1; index >= 0; index -= 1) {
     const event = entry.events[index];
-    if (event?.type === "pitch") return event;
+    if (!event || !isKnownEvent(event) || event.type !== "pitch") continue;
+    return event;
   }
   return null;
 }
@@ -297,7 +301,8 @@ export function lastPitch(entry: PortalGame): Event | null {
 export function lastBallInPlay(entry: PortalGame): Event | null {
   for (let index = entry.events.length - 1; index >= 0; index -= 1) {
     const event = entry.events[index];
-    if (event?.type === "ball_in_play") return event;
+    if (!event || !isKnownEvent(event) || event.type !== "ball_in_play") continue;
+    return event;
   }
   return null;
 }
@@ -378,10 +383,10 @@ export function gameHeadline(entry: PortalGame, t?: Translate): string {
 }
 
 /** Highest inning closed in the log, used instead of the projection's next inning. */
-export function lastClosedInning(events: readonly Event[]): number | null {
+export function lastClosedInning(events: readonly AnyEvent[]): number | null {
   let last: number | null = null;
   for (const event of events) {
-    if (event.type !== "inning.end") continue;
+    if (!isKnownEvent(event) || event.type !== "inning.end") continue;
     if (last === null || event.payload.inning > last) last = event.payload.inning;
   }
   return last;
@@ -426,13 +431,13 @@ export function ledgerScore(entry: PortalGame): string {
  * Builds the linescore exclusively from closed half-innings. Runs still in
  * progress are not guessed; the official R column comes from `GameState`.
  */
-export function deriveLinescore(events: readonly Event[]): Linescore {
+export function deriveLinescore(events: readonly AnyEvent[]): Linescore {
   const rows = new Map<number, { away: number | null; home: number | null }>();
   let awayTotal = 0;
   let homeTotal = 0;
 
   for (const event of events) {
-    if (event.type !== "inning.end") continue;
+    if (!isKnownEvent(event) || event.type !== "inning.end") continue;
     const row = rows.get(event.payload.inning) ?? { away: null, home: null };
     if (event.payload.half === "top") {
       row.away = event.payload.runsScored;

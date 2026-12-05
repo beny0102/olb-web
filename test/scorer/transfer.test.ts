@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Event } from "@olb/contract/types";
 import { MemoryGameStore } from "../../src/lib/scorer/db";
+import type { AnyEvent } from "../../src/lib/scorer/event";
 import { gameStart, pitch } from "../../src/lib/scorer/events";
 import { DEFAULT_RULES } from "../../src/lib/scorer/rules";
 import {
@@ -114,6 +115,26 @@ describe("local bundle import", () => {
     expect(events).toHaveLength(2);
     expect(events[1]?.localSeq).toBe(1);
     expect(events[1]?.event.type).toBe("pitch");
+  });
+
+  it("keeps a well-formed unknown event from a later contract minor", async () => {
+    const source = new MemoryGameStore();
+    await source.putGame(localGame());
+    await source.appendEvent(gameId, gameStart(gameId, 0));
+    const future = {
+      ...gameStart(gameId, 1),
+      type: "pitch_clock",
+      payload: { seconds: 12 },
+    } as unknown as AnyEvent;
+    await source.appendEvent(gameId, future);
+    const bundle = await exportLocalBundle(source);
+
+    const target = new MemoryGameStore();
+    const summary = await importLocalBundle(JSON.parse(JSON.stringify(bundle)), target);
+
+    expect(summary).toEqual({ games: 1, events: 2, skipped: 0 });
+    const events = await target.listEvents(gameId);
+    expect(events.map((entry) => entry.event.type)).toEqual(["game.start", "pitch_clock"]);
   });
 
   it("rejects a malformed bundle", async () => {

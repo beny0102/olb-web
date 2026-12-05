@@ -1,4 +1,4 @@
-import type { Event } from "@olb/contract/types";
+import { type AnyEvent, isKnownEvent } from "./event";
 import type { Translate } from "@/lib/i18n/types";
 import {
   ApiError,
@@ -33,7 +33,7 @@ function recoveryError(caught: unknown, t?: Translate): ApiError {
  * otherwise open the score screen without a batter or a pitcher.
  */
 function lineupsFromEvents(
-  events: readonly Event[],
+  events: readonly AnyEvent[],
   game: LocalGame,
   t?: Translate,
 ): { home: Lineup | null; away: Lineup | null } {
@@ -41,7 +41,7 @@ function lineupsFromEvents(
   let away: Lineup | null = null;
 
   for (const event of events) {
-    if (event.type !== "lineup.set") continue;
+    if (!isKnownEvent(event) || event.type !== "lineup.set") continue;
     const side: TeamSide = event.payload.team;
     const roster = game.rosters?.[side] ?? [];
     const players = event.payload.battingOrder.map((entry, index) => ({
@@ -97,7 +97,7 @@ export async function recoverGame(
     ? { ...prepared, lineups: local.lineups }
     : prepared;
 
-  let remote: Event[];
+  let remote: AnyEvent[];
   try {
     const result = await listGameEvents(gameId, 0);
     if (result.projection !== "full") {

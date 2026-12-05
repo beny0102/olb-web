@@ -1,4 +1,5 @@
-import type { BoxScore, Event, GameState } from "./types";
+import { parseAnyEvent } from "@olb/contract";
+import type { AnyEvent, BoxScore, GameState } from "./types";
 
 // Production builds must set NEXT_PUBLIC_API_URL to the API origin.
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
@@ -21,8 +22,10 @@ export function clientState(id: string): Promise<GameState> {
   return get<GameState>(`/games/${encodeURIComponent(id)}/state`);
 }
 
-export function clientEvents(id: string, fromSeq: number): Promise<Event[]> {
-  return get<Event[]>(`/games/${encodeURIComponent(id)}/events?fromSeq=${fromSeq}`);
+export async function clientEvents(id: string, fromSeq: number): Promise<AnyEvent[]> {
+  const data = await get<unknown>(`/games/${encodeURIComponent(id)}/events?fromSeq=${fromSeq}`);
+  if (!Array.isArray(data)) throw new Error("olb-api returned an invalid event log");
+  return data.map((event) => parseAnyEvent(event));
 }
 
 export function clientBoxScore(id: string): Promise<BoxScore> {

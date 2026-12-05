@@ -1,4 +1,4 @@
-import type { Event } from "@olb/contract/types";
+import { parseAnyEvent } from "@olb/contract";
 import type { GameStore } from "./db";
 import { localStore } from "./store";
 import type { LocalGame, StoredEvent } from "./types";
@@ -88,11 +88,7 @@ function assertStoredEvent(value: unknown, gameId: string): asserts value is Sto
   if (
     !isRecord(value) ||
     !isRecord(value.event) ||
-    !isText(value.event.id) ||
     value.event.gameId !== gameId ||
-    !isText(value.event.type) ||
-    typeof value.event.seq !== "number" ||
-    !Number.isFinite(value.event.seq) ||
     (value.status !== "pending" && value.status !== "synced") ||
     typeof value.localSeq !== "number" ||
     !Number.isFinite(value.localSeq)
@@ -100,9 +96,11 @@ function assertStoredEvent(value: unknown, gameId: string): asserts value is Sto
     throw new Error(INVALID_BUNDLE);
   }
 
-  // The envelope belongs to the contract; keeping it explicit avoids
-  // importing a JSON file that merely looks like a local log.
-  if (value.event.contract !== "olb.event/1") {
+  // The envelope belongs to the contract. `parseAnyEvent` keeps a well-formed
+  // event from a later minor version instead of rejecting the whole archive.
+  try {
+    value.event = parseAnyEvent(value.event);
+  } catch {
     throw new Error(INVALID_BUNDLE);
   }
 }
@@ -196,7 +194,7 @@ export async function importLocalBundle(
       }
       // `appendEvent` assigns the next local sequence and pending status, so a
       // log from another device never collides with this one.
-      await store.appendEvent(entry.game.id, stored.event as Event);
+      await store.appendEvent(entry.game.id, stored.event);
       known.add(stored.event.id);
       events += 1;
     }

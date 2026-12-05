@@ -1,4 +1,5 @@
 import type { Event } from "@olb/contract/types";
+import type { AnyEvent } from "./event";
 import type { BallInPlayInput, FielderCredit, RunnerAdvance } from "./events";
 import {
   appliedEvents,
@@ -22,7 +23,7 @@ const STRUCTURAL_TYPES = new Set([
  * Plate appearances completed by the log. A walk, a strikeout and every ball
  * in play close one; a foul or a pitch in the middle of an at-bat does not.
  */
-export function countPlateAppearances(events: readonly Event[]): number {
+export function countPlateAppearances(events: readonly AnyEvent[]): number {
   let state = initialState;
   let count = 0;
 
@@ -72,7 +73,7 @@ export function outsAdded(state: GameState, event: Event): number {
  * Runs scored in the current half. The most recent `inning.end` is the
  * checkpoint, so a reload folds the same prefix and gets the same number.
  */
-export function runsThisHalf(events: readonly Event[], state: GameState): number {
+export function runsThisHalf(events: readonly AnyEvent[], state: GameState): number {
   const applied = appliedEvents(events);
   let checkpoint = -1;
 
@@ -288,7 +289,7 @@ export function outcome(
 }
 
 /** The next pitch number for the log: every recorded pitch, plus this one. */
-export function nextPitchNo(events: readonly Event[]): number {
+export function nextPitchNo(events: readonly AnyEvent[]): number {
   return appliedEvents(events).filter((event) => event.type === "pitch").length + 1;
 }
 
@@ -297,7 +298,7 @@ export function nextPitchNo(events: readonly Event[]): number {
  * events and amendments are skipped so pressing Undo twice walks back two
  * real plays instead of undoing the previous undo.
  */
-export function canUndo(events: readonly Event[]): boolean {
+export function canUndo(events: readonly AnyEvent[]): boolean {
   const applied = appliedEvents(events);
   for (let index = applied.length - 1; index >= 0; index -= 1) {
     const event = applied[index];
@@ -308,7 +309,7 @@ export function canUndo(events: readonly Event[]): boolean {
 }
 
 /** The last event Undo may void, or null when there is none. */
-export function lastUndoable(events: readonly Event[]): Event | null {
+export function lastUndoable(events: readonly AnyEvent[]): Event | null {
   const applied = appliedEvents(events);
   for (let index = applied.length - 1; index >= 0; index -= 1) {
     const event = applied[index];
@@ -333,7 +334,7 @@ function previousUndoable(applied: readonly Event[], before: number): number {
  * also voids the out, so the half returns with two outs and the same batter
  * instead of leaving a dead third out in the log.
  */
-export function undoTargets(events: readonly Event[]): Event[] {
+export function undoTargets(events: readonly AnyEvent[]): Event[] {
   const applied = appliedEvents(events);
   const index = previousUndoable(applied, applied.length);
   const last = index === -1 ? null : applied[index];
@@ -350,6 +351,6 @@ export function undoTargets(events: readonly Event[]): Event[] {
 }
 
 /** Convenience for tests and callers that hold a raw log. */
-export function stateAfter(events: readonly Event[]): GameState {
+export function stateAfter(events: readonly AnyEvent[]): GameState {
   return foldEvents(events);
 }

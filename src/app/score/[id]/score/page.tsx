@@ -20,7 +20,7 @@ import {
   type SubstitutionSelection,
 } from "@/components/scorer/substitution-sheet";
 import { VerifierLink } from "@/components/scorer/verifier-link";
-import type { Event } from "@olb/contract/types";
+import { isKnownEvent } from "@/lib/scorer/event";
 import { VIEWER_URL } from "@/lib/scorer/config";
 import {
   ballInPlay,
@@ -61,10 +61,11 @@ import {
 } from "@/lib/scorer/scoring";
 import { useGame } from "@/lib/scorer/use-game";
 import type { StoredEvent } from "@/lib/scorer/types";
+import type { AnyEvent } from "@/lib/types";
 
 type PitchCall = Extract<PitchPayload["call"], "B" | "C" | "S" | "F" | "T" | "H" | "I">;
 
-function renumber(events: readonly StoredEvent[]): Event[] {
+function renumber(events: readonly StoredEvent[]): AnyEvent[] {
   return events.map(({ localSeq, event }) => ({ ...event, seq: localSeq }));
 }
 
@@ -142,7 +143,10 @@ export default function ScorePage() {
 
   const working = busy || acting;
   const rules = game?.rules ?? DEFAULT_RULES;
-  const applied = useMemo(() => renumber(events), [events]);
+  const applied = useMemo(
+    () => renumber(events).filter(isKnownEvent),
+    [events],
+  );
   const playerNames = useMemo(() => {
     const map: Record<string, string> = {};
     if (!game) return map;

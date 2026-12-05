@@ -283,7 +283,9 @@ export type AmendmentReason = AmendmentPayload["reason"];
 
 /**
  * Append-only undo. The original event stays in the log and the fold skips it
- * because this amendment names it in `revisionOf` and in `targetSeq`.
+ * because this amendment names it in `revisionOf`, `targetId` and `targetSeq`.
+ * `targetId` survives another device renumbering the log; `targetSeq` remains
+ * as the cursor older readers understand.
  */
 export function voidEvent(
   gameId: string,
@@ -293,6 +295,7 @@ export function voidEvent(
   note?: string,
 ): Event {
   const payload: AmendmentPayload = {
+    targetId: target.id,
     targetSeq: target.seq,
     reason,
     ...(note === undefined ? {} : { note }),

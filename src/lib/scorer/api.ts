@@ -1,4 +1,5 @@
-import type { Event } from "@olb/contract/types";
+import { parseAnyEvent } from "@olb/contract";
+import type { AnyEvent } from "./event";
 import type { Translate } from "@/lib/i18n/types";
 import {
   clearToken,
@@ -349,7 +350,7 @@ export function getBoxScore(id: string): Promise<GameBoxScore> {
 export type EventProjection = "full" | "redacted";
 
 export interface GameEventsResult {
-  events: Event[];
+  events: AnyEvent[];
   projection: EventProjection;
 }
 
@@ -362,11 +363,28 @@ export async function listGameEvents(
   gameId: string,
   fromSeq = 0,
 ): Promise<GameEventsResult> {
-  const { data, response } = await requestJson<Event[]>(
+  const { data, response } = await requestJson<unknown>(
     `/games/${encodeURIComponent(gameId)}/events?fromSeq=${encodeURIComponent(String(fromSeq))}`,
   );
+  if (!Array.isArray(data)) {
+    throw new ApiError(
+      0,
+      "El servidor devolvió un registro de eventos inválido.",
+      "invalid",
+    );
+  }
+  let events: AnyEvent[];
+  try {
+    events = data.map((event) => parseAnyEvent(event));
+  } catch {
+    throw new ApiError(
+      0,
+      "El servidor devolvió un registro de eventos inválido.",
+      "invalid",
+    );
+  }
   return {
-    events: data,
+    events,
     projection:
       response.headers.get("x-olb-projection") === "redacted" ? "redacted" : "full",
   };
@@ -392,12 +410,16 @@ export function createGame(input: CreateGameInput): Promise<ApiGame> {
  * POST is idempotent; `seq`, `recordedAt` and `contract` belong to the server
  * and are stripped before the request.
  */
-export function appendEvent(gameId: string, event: Event): Promise<Event> {
+export async function appendEvent(
+  gameId: string,
+  event: AnyEvent,
+): Promise<AnyEvent> {
   const { seq: _seq, recordedAt: _recordedAt, contract: _contract, ...body } = event;
-  return fetchJson<Event>(`/games/${encodeURIComponent(gameId)}/events`, {
+  const data = await fetchJson<unknown>(`/games/${encodeURIComponent(gameId)}/events`, {
     method: "POST",
     body: JSON.stringify(body),
   });
+  return parseAnyEvent(data);
 }
 
 /** Sends a verifier suggestion. The API validates the payload vocabulary. */

@@ -1,4 +1,5 @@
 import type { Event } from "@olb/contract/types";
+import { type AnyEvent, isKnownEvent } from "./event";
 
 export type GameStatus = "scheduled" | "live" | "final" | "suspended" | "forfeit";
 export type HalfInning = "top" | "bottom";
@@ -311,28 +312,43 @@ export function applyEvent(state: GameState, event: Event): GameState {
 /**
  * The events a projection actually applies. A revision supersedes the event
  * named by `revisionOf`, and a void amendment (`replacement: null`) removes
- * the event at `targetSeq`. Both replaced events stay in the log: the
- * correction is append-only, only the fold skips the originals.
+ * the event named by `targetId`, or by `targetSeq` when an older producer did
+ * not send an id. Both replaced events stay in the log: the correction is
+ * append-only, only the fold skips the originals. Unknown event types are kept
+ * in the log but never applied.
  *
  * A chain A <- B <- C leaves only C, because both A and B are superseded.
  */
-export function appliedEvents(events: readonly Event[]): Event[] {
+export function appliedEvents(events: readonly AnyEvent[]): Event[] {
   const superseded = new Set<string>();
+  const voidedIds = new Set<string>();
   const voidTargets = new Set<number>();
 
   for (const event of events) {
     if (typeof event.revisionOf === "string") superseded.add(event.revisionOf);
-    if (event.type === "amendment" && event.payload.replacement === null) {
-      voidTargets.add(event.payload.targetSeq);
+    if (isKnownEvent(event) && event.type === "amendment" && event.payload.replacement === null) {
+      if (typeof event.payload.targetId === "string") {
+        voidedIds.add(event.payload.targetId);
+      } else {
+        voidTargets.add(event.payload.targetSeq);
+      }
     }
   }
 
-  return events.filter(
-    (event) => !superseded.has(event.id) && !voidTargets.has(event.seq),
-  );
+  return events
+    .filter(
+      (event) =>
+        !superseded.has(event.id) &&
+        !voidedIds.has(event.id) &&
+        !voidTargets.has(event.seq),
+    )
+    .filter(isKnownEvent);
 }
 
-export function foldEvents(events: readonly Event[], from: GameState = initialState): GameState {
+export function foldEvents(
+  events: readonly AnyEvent[],
+  from: GameState = initialState,
+): GameState {
   const state = appliedEvents(events).reduce(applyEvent, from);
   // A skipped event was still consumed by the log, so the projection's cursor
   // must include it; otherwise a resume from `lastSeq` would replay it.

@@ -96,6 +96,7 @@ describe("event builders", () => {
 
     expect(eventIdentity(corrected, started)).toBe(started.id);
     if (voided.type === "amendment") {
+      expect(voided.payload.targetId).toBe(ball.id);
       expect(voided.payload.targetSeq).toBe(ball.seq);
       expect(voided.payload.replacement).toBeNull();
       expect(voided.revisionOf).toBe(ball.id);

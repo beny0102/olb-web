@@ -1,4 +1,5 @@
-import type { BoxScore, Event, GameRecord, GameState, Standings } from "./types";
+import { parseAnyEvent } from "@olb/contract";
+import type { AnyEvent, BoxScore, GameRecord, GameState, Standings } from "./types";
 
 const SERVER_API_URL = (process.env.API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 
@@ -43,8 +44,11 @@ export function fetchState(id: string): Promise<GameState> {
   return get<GameState>(SERVER_API_URL, `/games/${encodeURIComponent(id)}/state`);
 }
 
-export function fetchEvents(id: string, fromSeq = 0): Promise<Event[]> {
-  return get<Event[]>(SERVER_API_URL, `/games/${encodeURIComponent(id)}/events?fromSeq=${fromSeq}`);
+export async function fetchEvents(id: string, fromSeq = 0): Promise<AnyEvent[]> {
+  const path = `/games/${encodeURIComponent(id)}/events?fromSeq=${fromSeq}`;
+  const data = await get<unknown>(SERVER_API_URL, path);
+  if (!Array.isArray(data)) throw new ApiError(502, path);
+  return data.map((event) => parseAnyEvent(event));
 }
 
 export function fetchBoxScore(id: string): Promise<BoxScore> {
@@ -56,7 +60,7 @@ export function fetchStandings(): Promise<Standings> {
 }
 
 export type GamePageData =
-  | { kind: "ok"; game: GameRecord; state: GameState; events: Event[]; boxScore: BoxScore }
+  | { kind: "ok"; game: GameRecord; state: GameState; events: AnyEvent[]; boxScore: BoxScore }
   | { kind: "missing" }
   | { kind: "offline" };
 

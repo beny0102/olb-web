@@ -27,6 +27,19 @@ const game: ApiGame = {
   lastSeq: 0,
 };
 
+const unknownEvent = {
+  contract: "olb.event/1",
+  id: "0192f3a2-0200-7000-8000-000000000001",
+  gameId: game.id,
+  seq: 5,
+  occurredAt: "2026-11-04T15:11:58.892Z",
+  recordedAt: "2026-11-04T15:11:58.892Z",
+  source: "human",
+  actor: { kind: "service", id: "test" },
+  type: "pitch_clock",
+  payload: { seconds: 12 },
+};
+
 function response(
   body: unknown,
   status = 200,
@@ -173,11 +186,11 @@ describe("game endpoints", () => {
   });
 
   it("lists the server log from a sequence", async () => {
-    const mock = fetchMock(() => response([{ id: "event-1", seq: 5 }]));
+    const mock = fetchMock(() => response([unknownEvent]));
     vi.stubGlobal("fetch", mock);
 
     await expect(listGameEvents(game.id, 5)).resolves.toEqual({
-      events: [{ id: "event-1", seq: 5 }],
+      events: [unknownEvent],
       projection: "full",
     });
     expect(mock.mock.calls[0]?.[0]).toBe(
@@ -190,11 +203,23 @@ describe("game endpoints", () => {
     );
   });
 
+  it("rejects a malformed event instead of trusting the JSON cast", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchMock(() => response([{ id: "event-1", seq: 5 }])),
+    );
+
+    await expect(listGameEvents(game.id)).rejects.toMatchObject({
+      name: "ApiError",
+      code: "invalid",
+    });
+  });
+
   it("reads the redacted projection header", async () => {
     vi.stubGlobal(
       "fetch",
       fetchMock(() =>
-        response([{ id: "event-1", seq: 5 }], 200, {
+        response([unknownEvent], 200, {
           "x-olb-projection": "redacted",
         }),
       ),

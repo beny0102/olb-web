@@ -1,5 +1,5 @@
-import type { Event } from "@olb/contract/types";
 import type { GameStatus, TeamSide } from "./fold";
+import type { AnyEvent } from "./event";
 import type { RulesProfile } from "./rules";
 
 export type { TeamSide };
@@ -67,5 +67,5 @@ export interface StoredEvent {
   gameId: string;
   localSeq: number;
   status: "pending" | "synced";
-  event: Event;
+  event: AnyEvent;
 }

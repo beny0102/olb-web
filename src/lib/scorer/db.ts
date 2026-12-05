@@ -1,4 +1,4 @@
-import type { Event } from "@olb/contract/types";
+import type { AnyEvent } from "./event";
 import { foldEvents, type GameState } from "./fold";
 import { normalizeRules } from "./rules";
 import type { LocalGame, StoredEvent } from "./types";
@@ -13,16 +13,16 @@ export interface GameStore {
   putGame(game: LocalGame): Promise<void>;
   getGame(id: string): Promise<LocalGame | null>;
   listGames(): Promise<LocalGame[]>;
-  appendEvent(gameId: string, event: Event): Promise<StoredEvent>;
+  appendEvent(gameId: string, event: AnyEvent): Promise<StoredEvent>;
   listEvents(gameId: string): Promise<StoredEvent[]>;
   pendingEvents(gameId: string): Promise<StoredEvent[]>;
-  markSynced(gameId: string, localSeq: number, serverEvent: Event): Promise<void>;
+  markSynced(gameId: string, localSeq: number, serverEvent: AnyEvent): Promise<void>;
   /**
    * Appends server events this device has not seen as already synced, after the
    * current local maximum. Events already present (by `id`) are skipped, so a
    * second recovery imports nothing. Returns the number of events imported.
    */
-  importSyncedEvents(gameId: string, events: Event[]): Promise<number>;
+  importSyncedEvents(gameId: string, events: AnyEvent[]): Promise<number>;
 }
 
 /** Test double with the same ordering rules as the IndexedDB store. */
@@ -43,7 +43,7 @@ export class MemoryGameStore implements GameStore {
     return Array.from(this.games.values(), (game) => structuredClone(withRules(game)));
   }
 
-  async appendEvent(gameId: string, event: Event): Promise<StoredEvent> {
+  async appendEvent(gameId: string, event: AnyEvent): Promise<StoredEvent> {
     const list = this.events.get(gameId) ?? [];
     const localSeq =
       list.length === 0 ? 0 : Math.max(...list.map((entry) => entry.localSeq)) + 1;
@@ -64,7 +64,7 @@ export class MemoryGameStore implements GameStore {
     return (await this.listEvents(gameId)).filter((entry) => entry.status === "pending");
   }
 
-  async markSynced(gameId: string, localSeq: number, serverEvent: Event): Promise<void> {
+  async markSynced(gameId: string, localSeq: number, serverEvent: AnyEvent): Promise<void> {
     const list = this.events.get(gameId) ?? [];
     const index = list.findIndex((entry) => entry.localSeq === localSeq);
     if (index === -1) {
@@ -79,7 +79,7 @@ export class MemoryGameStore implements GameStore {
     this.events.set(gameId, list);
   }
 
-  async importSyncedEvents(gameId: string, events: Event[]): Promise<number> {
+  async importSyncedEvents(gameId: string, events: AnyEvent[]): Promise<number> {
     const list = this.events.get(gameId) ?? [];
     const known = new Set(list.map((entry) => entry.event.id));
     let localSeq = list.reduce((max, entry) => Math.max(max, entry.localSeq), -1);
@@ -186,7 +186,7 @@ export class IndexedDbGameStore implements GameStore {
     return games.map(withRules);
   }
 
-  async appendEvent(gameId: string, event: Event): Promise<StoredEvent> {
+  async appendEvent(gameId: string, event: AnyEvent): Promise<StoredEvent> {
     const db = await this.database();
     const tx = db.transaction(EVENTS_STORE, "readwrite");
     const done = transactionDone(tx);
@@ -232,7 +232,7 @@ export class IndexedDbGameStore implements GameStore {
     return events.sort((a, b) => a.localSeq - b.localSeq);
   }
 
-  async markSynced(gameId: string, localSeq: number, serverEvent: Event): Promise<void> {
+  async markSynced(gameId: string, localSeq: number, serverEvent: AnyEvent): Promise<void> {
     const db = await this.database();
     const tx = db.transaction(EVENTS_STORE, "readwrite");
     const done = transactionDone(tx);
@@ -254,7 +254,7 @@ export class IndexedDbGameStore implements GameStore {
     await done;
   }
 
-  async importSyncedEvents(gameId: string, events: Event[]): Promise<number> {
+  async importSyncedEvents(gameId: string, events: AnyEvent[]): Promise<number> {
     const db = await this.database();
     const tx = db.transaction(EVENTS_STORE, "readwrite");
     const done = transactionDone(tx);
