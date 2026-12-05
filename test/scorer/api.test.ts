@@ -191,8 +191,14 @@ describe("messageForStatus", () => {
     ["game_already_started", "started"],
     ["game_terminal", "terminal"],
     ["proposal_changed", "proposalChanged"],
-    ["final_score_mismatch", "finalScore"],
+    ["game_finish_conflict", "finalScore"],
+    ["game_end_score_mismatch", "finalScore"],
+    ["game_identity_locked", "started"],
     ["legacy_game_unclaimed", "legacy"],
+    ["game_not_found", "notFound"],
+    ["import_conflict", "conflict"],
+    ["amendment_target_other_game", "invalid"],
+    ["setup_unavailable", "unavailable"],
   ] as const)("maps the server code %s to %s", (serverCode, code) => {
     expect(messageForStatus(409, "message that would not match", 0, serverCode).code).toBe(
       code,
