@@ -1,10 +1,11 @@
 import {
+  ApiError,
   fetchEvents,
   fetchGames,
-  fetchHealth,
+  fetchReadiness,
   fetchStandings,
   fetchState,
-  type HealthRecord,
+  type ReadinessRecord,
 } from "./api";
 import {
   fetchLeagueCompetitions,
@@ -45,7 +46,7 @@ export interface PortalGame {
 
 export interface PortalData {
   games: PortalGame[];
-  health: HealthRecord | null;
+  health: ReadinessRecord | null;
   standings: Standings | null;
   seasons: LeagueSeason[];
   season: LeagueSeason | null;
@@ -57,21 +58,40 @@ export interface PortalData {
 
 export type { InningLine, Linescore } from "@olb/contract/domain";
 
+export type PortalFailure = "offline" | "unavailable" | "busy";
+
+export type PortalOutcome = { kind: "ok"; data: PortalData } | { kind: PortalFailure };
+
+/** Network/timeout is offline; a reachable API that refuses is not. */
+function portalFailure(error: unknown): PortalFailure {
+  if (!(error instanceof ApiError)) return "offline";
+  if (error.status === 0) return "offline";
+  if (error.status === 429) return "busy";
+  return "unavailable";
+}
+
+function worstFailure(left: PortalFailure, right: PortalFailure): PortalFailure {
+  const rank: Record<PortalFailure, number> = { offline: 0, unavailable: 1, busy: 2 };
+  return rank[left] >= rank[right] ? left : right;
+}
+
 /**
  * Loads everything the portal renders. League reads come first; when the API
  * has no league data (a memory instance) the legacy `/games` + `/standings`
- * path keeps the demo alive. `null` means both paths failed, so the page shows
- * an offline band instead of inventing a schedule or a score.
+ * path keeps the demo alive. A failure keeps its cause: a 5xx is not an
+ * offline connection, and a 429 is not either.
  */
-export async function fetchPortalData(seasonId?: string): Promise<PortalData | null> {
-  const health = await fetchHealth().catch(() => null);
+export async function fetchPortalOutcome(seasonId?: string): Promise<PortalOutcome> {
+  const health = await fetchReadiness().catch(() => null);
+  let failure: PortalFailure = "offline";
 
   try {
     const league = await fetchLeaguePortalData(seasonId, health);
-    if (league) return league;
-  } catch {
-    // Fall through to the legacy viewer: a missing league catalog is expected
-    // on a memory instance that only has event-log games.
+    if (league) return { kind: "ok", data: league };
+  } catch (error) {
+    // A memory instance without a league catalog falls through to the legacy
+    // viewer. A real 5xx is still recorded in case the fallback also fails.
+    failure = portalFailure(error);
   }
 
   try {
@@ -91,24 +111,33 @@ export async function fetchPortalData(seasonId?: string): Promise<PortalData | n
     );
 
     return {
-      games: bundles,
-      health,
-      standings,
-      seasons: [],
-      season: null,
-      competitions: [],
-      teams: [],
-      standingGroups: legacyStandingGroups(standings),
-      fetchedAt: new Date().toISOString(),
+      kind: "ok",
+      data: {
+        games: bundles,
+        health,
+        standings,
+        seasons: [],
+        season: null,
+        competitions: [],
+        teams: [],
+        standingGroups: legacyStandingGroups(standings),
+        fetchedAt: new Date().toISOString(),
+      },
     };
-  } catch {
-    return null;
+  } catch (error) {
+    return { kind: worstFailure(failure, portalFailure(error)) };
   }
+}
+
+/** Backwards-compatible wrapper for callers that only need the data. */
+export async function fetchPortalData(seasonId?: string): Promise<PortalData | null> {
+  const outcome = await fetchPortalOutcome(seasonId);
+  return outcome.kind === "ok" ? outcome.data : null;
 }
 
 async function fetchLeaguePortalData(
   seasonId: string | undefined,
-  health: HealthRecord | null,
+  health: ReadinessRecord | null,
 ): Promise<PortalData | null> {
   const seasons = await fetchLeagueSeasons();
   const season =

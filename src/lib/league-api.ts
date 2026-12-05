@@ -1,4 +1,4 @@
-import { ApiError, get, SERVER_API_URL } from "./api";
+import { ApiError, getAllPages, get, SERVER_API_URL } from "./api";
 import type {
   LeagueCompetition,
   LeagueGame,
@@ -16,7 +16,7 @@ function path(segment: string): string {
 }
 
 export function fetchLeagueSeasons(): Promise<LeagueSeason[]> {
-  return get<LeagueSeason[]>(SERVER_API_URL, path("/seasons"));
+  return getAllPages<LeagueSeason>(SERVER_API_URL, path("/seasons"));
 }
 
 export function fetchLeagueSeason(id: string): Promise<LeagueSeasonOverview> {
@@ -24,14 +24,14 @@ export function fetchLeagueSeason(id: string): Promise<LeagueSeasonOverview> {
 }
 
 export function fetchLeagueCompetitions(id: string): Promise<LeagueCompetition[]> {
-  return get<LeagueCompetition[]>(
+  return getAllPages<LeagueCompetition>(
     SERVER_API_URL,
     path(`/seasons/${encodeURIComponent(id)}/competitions`),
   );
 }
 
 export function fetchLeagueTeams(competitionId: string): Promise<LeagueTeamSeason[]> {
-  return get<LeagueTeamSeason[]>(
+  return getAllPages<LeagueTeamSeason>(
     SERVER_API_URL,
     path(`/competitions/${encodeURIComponent(competitionId)}/teams`),
   );
@@ -45,7 +45,10 @@ export function fetchTeamSeason(id: string): Promise<LeagueTeamSeasonView> {
 }
 
 export function fetchLeagueGames(seasonId: string): Promise<LeagueGame[]> {
-  return get<LeagueGame[]>(SERVER_API_URL, path(`/seasons/${encodeURIComponent(seasonId)}/games`));
+  return getAllPages<LeagueGame>(
+    SERVER_API_URL,
+    path(`/seasons/${encodeURIComponent(seasonId)}/games`),
+  );
 }
 
 export function fetchLeagueStandings(seasonId: string): Promise<LeagueStandingGroup[]> {

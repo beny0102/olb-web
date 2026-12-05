@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   coverageLabel,
   fetchPortalData,
+  fetchPortalOutcome,
   gameStatus,
   isSummaryGame,
   ledgerScore,
@@ -205,8 +206,8 @@ describe("fetchPortalData league mapping", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input)).pathname;
       switch (path) {
-        case "/health":
-          return response({ status: "ok", contract: "0.1.0", storage: "postgres", time: "now" });
+        case "/health/ready":
+          return response({ status: "ok" });
         case "/seasons":
           return response([SEASON]);
         case `/seasons/${SEASON.id}/competitions`:
@@ -252,8 +253,8 @@ describe("fetchPortalData league mapping", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input)).pathname;
       switch (path) {
-        case "/health":
-          return response({ status: "ok", contract: "0.1.0", storage: "memory", time: "now" });
+        case "/health/ready":
+          return response({ status: "ok" });
         case "/seasons":
           return response({}, 500);
         case "/games":
@@ -296,5 +297,45 @@ describe("fetchPortalData league mapping", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(fetchPortalData()).resolves.toBeNull();
+  });
+
+  it("keeps a 5xx API as temporarily unavailable, not offline", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        new URL(String(input)).pathname === "/health/ready"
+          ? response({ status: "unavailable" }, 503)
+          : response({}, 503),
+      ),
+    );
+
+    await expect(fetchPortalOutcome()).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it("keeps a 429 API as busy", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        new URL(String(input)).pathname === "/health/ready"
+          ? response({ status: "ok" })
+          : response({}, 429),
+      ),
+    );
+
+    await expect(fetchPortalOutcome()).resolves.toEqual({ kind: "busy" });
+  });
+
+  it("keeps a network failure as offline", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (new URL(String(input)).pathname === "/health/ready") {
+          return response({ status: "ok" });
+        }
+        throw new TypeError("fetch failed");
+      }),
+    );
+
+    await expect(fetchPortalOutcome()).resolves.toEqual({ kind: "offline" });
   });
 });

@@ -1,22 +1,15 @@
 import { CONTRACT_VERSION } from "@/lib/league";
 import { formatTime } from "@/lib/format";
-import type { HealthRecord } from "@/lib/api";
+import type { ReadinessRecord } from "@/lib/api";
 import { LOCALE_TAG } from "@/lib/i18n/config";
 import type { Translate } from "@/lib/i18n/types";
 import { getI18n } from "@/lib/i18n/server";
 
-/** Never leak a raw English storage backend into the portal copy. */
-function storageLabel(storage: string, t: Translate): string {
-  switch (storage) {
-    case "memory":
-      return t("portal.statusBar.storageMemory");
-    case "postgres":
-      return t("portal.statusBar.storagePostgres");
-    case "demo":
-      return t("portal.statusBar.storageDemo");
-    default:
-      return storage;
-  }
+/** Readiness comes from `/health/ready`; a degraded realtime feed is not offline. */
+function readinessLabel(readiness: ReadinessRecord, t: Translate): string {
+  return readiness.status === "ok"
+    ? t("portal.statusBar.ready")
+    : t("portal.statusBar.unavailable");
 }
 
 export async function PortalStatusBar({
@@ -26,7 +19,7 @@ export async function PortalStatusBar({
 }: {
   gameCount: number;
   fetchedAt: string;
-  health: HealthRecord | null;
+  health: ReadinessRecord | null;
 }) {
   const { locale, t } = await getI18n();
 
@@ -52,9 +45,7 @@ export async function PortalStatusBar({
         </div>
         <span className="shrink-0 font-label-caps text-label-caps uppercase text-gold">
           {t("portal.statusBar.source")}
-          {health
-            ? ` · ${storageLabel(health.storage, t)}`
-            : ""}
+          {health ? ` · ${readinessLabel(health, t)}` : ""}
         </span>
       </div>
     </section>

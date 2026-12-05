@@ -11,7 +11,7 @@ import { PortalSlate } from "@/components/portal/slate";
 import { PortalStandings } from "@/components/portal/standings";
 import { PortalStatusBar } from "@/components/portal/status-bar";
 import { PortalTicker } from "@/components/portal/ticker";
-import { fetchPortalData, selectFeatured } from "@/lib/league";
+import { fetchPortalOutcome, selectFeatured } from "@/lib/league";
 import { getI18n } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -31,17 +31,19 @@ export default async function PortalPage({
 }) {
   const params = await searchParams;
   const seasonParam = Array.isArray(params.season) ? params.season[0] : params.season;
-  const data = await fetchPortalData(seasonParam);
+  const outcome = await fetchPortalOutcome(seasonParam);
 
-  if (!data) {
+  if (outcome.kind !== "ok") {
     return (
       <>
         <PortalHeader />
-        <PortalOffline />
+        <PortalOffline variant={outcome.kind} />
         <PortalFooter />
       </>
     );
   }
+
+  const data = outcome.data;
 
   return (
     <>

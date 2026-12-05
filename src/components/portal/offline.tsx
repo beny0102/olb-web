@@ -2,23 +2,34 @@ import Link from "next/link";
 import { getI18n } from "@/lib/i18n/server";
 import { Arrow } from "./primitives";
 
-export async function PortalOffline() {
+export async function PortalOffline({
+  variant = "offline",
+}: {
+  variant?: "offline" | "unavailable" | "busy";
+}) {
   const { t } = await getI18n();
+  const prefix =
+    variant === "unavailable" ? "portal.unavailable" : variant === "busy" ? "portal.busy" : "portal.offline";
 
   return (
     <main className="mx-auto w-full max-w-[1440px] px-4 py-10 md:px-8">
       <div className="border-l-4 border-accent bg-band p-6 text-band-ink">
         <span className="inline-flex items-center gap-2 bg-accent px-2 py-1 font-label-caps text-label-caps uppercase">
           <span className="size-1.5 bg-band-ink" />
-          {t("portal.offline.kicker")}
+          {t(`${prefix}.kicker`)}
         </span>
         <h1 className="mt-4 font-display text-headline-lg-mobile uppercase sm:text-headline-lg">
-          {t("portal.offline.title")}
+          {t(`${prefix}.title`)}
         </h1>
         <p className="mt-3 max-w-2xl font-body text-body-md text-band-muted">
-          {t("portal.offline.bodyLead")}{" "}
-          <span className="font-mono text-band-ink">olb-api</span>.{" "}
-          {t("portal.offline.bodyTail")}
+          {t(`${prefix}.bodyLead`)}
+          {variant === "offline" ? (
+            <>
+              {" "}
+              <span className="font-mono text-band-ink">olb-api</span>.
+            </>
+          ) : null}{" "}
+          {t(`${prefix}.bodyTail`)}
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link
