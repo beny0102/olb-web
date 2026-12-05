@@ -125,6 +125,7 @@ describe("setupErrorMessage", () => {
     expect(setupErrorMessage(401)).toContain("Token");
     expect(setupErrorMessage(409)).toContain("ya está configurada");
     expect(setupErrorMessage(429)).toContain("Demasiados intentos");
+    expect(setupErrorMessage(503)).toContain("no está disponible");
   });
 
   it("falls back to the shared admin message for unexpected statuses", () => {

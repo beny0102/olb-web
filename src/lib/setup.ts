@@ -261,6 +261,12 @@ export function setupErrorMessage(status: number, t?: Translate): string {
         "scorer.setupWizard.error.tooMany",
         "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
       );
+    case 503:
+      return localized(
+        t,
+        "scorer.setupWizard.error.unavailable",
+        "La configuración no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.",
+      );
     default:
       return adminErrorMessage(status, t);
   }

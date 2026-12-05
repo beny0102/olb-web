@@ -672,6 +672,8 @@ export const scorerEs: MessageCatalog = {
     "La liga ya está configurada. Inicia sesión en la consola.",
   "scorer.setupWizard.error.tooMany":
     "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+  "scorer.setupWizard.error.unavailable":
+    "La configuración no está disponible ahora mismo. Vuelve a intentarlo en unos minutos.",
   "scorer.setupWizard.error.tokenRequired": "El token de configuración es obligatorio.",
   "scorer.setupWizard.error.orgNameRequired": "El nombre de la liga es obligatorio.",
   "scorer.setupWizard.error.orgSlugRequired":
@@ -1347,6 +1349,8 @@ export const scorerEn: MessageCatalog = {
     "The league is already configured. Sign in to the console.",
   "scorer.setupWizard.error.tooMany":
     "Too many attempts. Wait a minute and try again.",
+  "scorer.setupWizard.error.unavailable":
+    "Setup is temporarily unavailable. Try again in a few minutes.",
   "scorer.setupWizard.error.tokenRequired": "The setup token is required.",
   "scorer.setupWizard.error.orgNameRequired": "The league name is required.",
   "scorer.setupWizard.error.orgSlugRequired": "The league identifier is required.",

@@ -63,20 +63,33 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
 
   if (data.kind === "missing") notFound();
 
-  if (data.kind === "offline") {
+  if (data.kind !== "ok") {
+    const title =
+      data.kind === "offline"
+        ? t("portal.game.apiOffline")
+        : data.kind === "busy"
+          ? t("portal.game.apiBusy")
+          : t("portal.game.apiUnavailable");
+    const body =
+      data.kind === "offline" ? (
+        <>
+          {t("portal.game.apiOfflineBodyLead")}{" "}
+          <span className="font-mono text-ink">olb-api</span>{" "}
+          {t("portal.game.apiOfflineBodyTail")}
+        </>
+      ) : data.kind === "busy" ? (
+        t("portal.game.apiBusyBody")
+      ) : (
+        t("portal.game.apiUnavailableBody")
+      );
+
     return (
       <>
         <PortalHeader active={null} />
         <main className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
           <div className="mx-auto max-w-xl border border-line-strong bg-raised p-6">
-            <p className="font-label-caps text-label-caps uppercase text-accent">
-              {t("portal.game.apiOffline")}
-            </p>
-            <p className="mt-2 font-body text-body-md leading-relaxed text-ink-muted">
-              {t("portal.game.apiOfflineBodyLead")}{" "}
-              <span className="font-mono text-ink">olb-api</span>{" "}
-              {t("portal.game.apiOfflineBodyTail")}
-            </p>
+            <p className="font-label-caps text-label-caps uppercase text-accent">{title}</p>
+            <p className="mt-2 font-body text-body-md leading-relaxed text-ink-muted">{body}</p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link
                 href="/demo"

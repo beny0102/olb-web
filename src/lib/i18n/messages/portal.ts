@@ -157,6 +157,8 @@ export const portalEs: MessageCatalog = {
   "portal.statusBar.contract": "contrato {version}",
   "portal.statusBar.updated": "actualizado {time}",
   "portal.statusBar.source": "Fuente: olb-api",
+  "portal.statusBar.ready": "operativa",
+  "portal.statusBar.unavailable": "no disponible",
   "portal.statusBar.storageMemory": "memoria",
   "portal.statusBar.storagePostgres": "postgres",
   "portal.statusBar.storageDemo": "demo",
@@ -169,12 +171,30 @@ export const portalEs: MessageCatalog = {
   "portal.offline.openDemo": "Abrir la demostración estática",
   "portal.offline.viewApi": "Ver olb-api ↗",
 
+  "portal.unavailable.kicker": "Servicio no disponible",
+  "portal.unavailable.title": "La API no está lista",
+  "portal.unavailable.bodyLead": "La API respondió, pero todavía no puede servir el registro.",
+  "portal.unavailable.bodyTail":
+    "Suele ser mantenimiento o una base de datos arrancando. Vuelve en unos minutos; tu conexión no es el problema.",
+
+  "portal.busy.kicker": "Demasiadas consultas",
+  "portal.busy.title": "La API está ocupada",
+  "portal.busy.bodyLead": "Se alcanzó el límite de solicitudes.",
+  "portal.busy.bodyTail":
+    "Espera unos segundos y recarga la página; tu conexión no es el problema.",
+
   "portal.game.breadcrumbGames": "Juegos",
   "portal.game.routeLabel": "Ruta",
   "portal.game.apiOffline": "API sin conexión",
   "portal.game.apiOfflineBodyLead": "El visor necesita",
   "portal.game.apiOfflineBodyTail":
     "para leer el registro del juego. También puedes ver la demostración estática.",
+  "portal.game.apiUnavailable": "Servicio temporalmente no disponible",
+  "portal.game.apiUnavailableBody":
+    "La API está degradada o reiniciándose. No es un problema de tu conexión: vuelve a intentarlo en unos minutos.",
+  "portal.game.apiBusy": "Demasiadas solicitudes",
+  "portal.game.apiBusyBody":
+    "El visor está recibiendo más tráfico del que puede atender ahora. Espera un momento y vuelve a intentarlo.",
   "portal.game.goDemo": "Ir a la demostración",
   "portal.game.notFoundTitle": "Ese juego no existe.",
   "portal.game.notFoundBody":
@@ -686,6 +706,8 @@ export const portalEn: MessageCatalog = {
   "portal.statusBar.contract": "contract {version}",
   "portal.statusBar.updated": "updated {time}",
   "portal.statusBar.source": "Source: olb-api",
+  "portal.statusBar.ready": "operational",
+  "portal.statusBar.unavailable": "unavailable",
   "portal.statusBar.storageMemory": "memory",
   "portal.statusBar.storagePostgres": "postgres",
   "portal.statusBar.storageDemo": "demo",
@@ -698,12 +720,30 @@ export const portalEn: MessageCatalog = {
   "portal.offline.openDemo": "Open the static demo",
   "portal.offline.viewApi": "View olb-api ↗",
 
+  "portal.unavailable.kicker": "Service unavailable",
+  "portal.unavailable.title": "The API is not ready",
+  "portal.unavailable.bodyLead": "The API answered, but it cannot serve the record yet.",
+  "portal.unavailable.bodyTail":
+    "This is usually maintenance or a database still starting. Try again in a few minutes; your connection is not the problem.",
+
+  "portal.busy.kicker": "Too many requests",
+  "portal.busy.title": "The API is busy",
+  "portal.busy.bodyLead": "The request limit was reached.",
+  "portal.busy.bodyTail":
+    "Wait a few seconds and reload; your connection is not the problem.",
+
   "portal.game.breadcrumbGames": "Games",
   "portal.game.routeLabel": "Breadcrumb",
   "portal.game.apiOffline": "API offline",
   "portal.game.apiOfflineBodyLead": "The viewer needs",
   "portal.game.apiOfflineBodyTail":
     "to read the game record. You can also view the static demo.",
+  "portal.game.apiUnavailable": "Service temporarily unavailable",
+  "portal.game.apiUnavailableBody":
+    "The API is degraded or restarting. This is not your connection: try again in a few minutes.",
+  "portal.game.apiBusy": "Too many requests",
+  "portal.game.apiBusyBody":
+    "The viewer is receiving more traffic than it can serve right now. Wait a moment and try again.",
   "portal.game.goDemo": "Go to the demo",
   "portal.game.notFoundTitle": "That game does not exist.",
   "portal.game.notFoundBody":

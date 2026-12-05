@@ -84,7 +84,10 @@ function readJson(text: string): unknown {
   }
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function requestResponse<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ response: Response; payload: T }> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
@@ -120,7 +123,42 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       payload,
     );
   }
-  return payload as T;
+  return { response, payload: payload as T };
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await requestResponse<T>(path, options)).payload;
+}
+
+/** `/organizations` and the league/admin catalog lists default to a short page. */
+const LIST_PAGE_SIZE = 500;
+const LIST_MAX_ITEMS = 5_000;
+
+function totalCount(response: Response): number | null {
+  const raw = response.headers?.get?.("X-Total-Count");
+  if (raw === null || raw === undefined || raw.length === 0) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function requestAll<T>(path: string, options: RequestOptions = {}): Promise<T[]> {
+  const separator = path.includes("?") ? "&" : "?";
+  const items: T[] = [];
+
+  while (items.length < LIST_MAX_ITEMS) {
+    const pagePath = `${path}${separator}limit=${LIST_PAGE_SIZE}&offset=${items.length}`;
+    const { response, payload } = await requestResponse<unknown>(pagePath, options);
+    if (!Array.isArray(payload)) {
+      throw new AdminApiError(502, adminErrorMessage(502));
+    }
+    items.push(...(payload as T[]));
+
+    if (payload.length < LIST_PAGE_SIZE) return items;
+    const total = totalCount(response);
+    if (total !== null && items.length >= total) return items;
+  }
+
+  throw new AdminApiError(509, adminErrorMessage(509));
 }
 
 function apiMessage(payload: unknown): string | null {
@@ -152,27 +190,29 @@ export function logout(token: string): Promise<{ loggedOut: boolean }> {
 }
 
 export function listOrganizations(): Promise<AdminOrganization[]> {
-  return request<AdminOrganization[]>("/organizations");
+  return requestAll<AdminOrganization>("/organizations");
 }
 
 export function listSeasons(organizationId: string): Promise<LeagueSeason[]> {
-  return request<LeagueSeason[]>(
+  return requestAll<LeagueSeason>(
     `/seasons?organizationId=${encodeURIComponent(organizationId)}`,
   );
 }
 
 export function listCompetitions(seasonId: string): Promise<LeagueCompetition[]> {
-  return request<LeagueCompetition[]>(`/seasons/${encodeURIComponent(seasonId)}/competitions`);
+  return requestAll<LeagueCompetition>(
+    `/seasons/${encodeURIComponent(seasonId)}/competitions`,
+  );
 }
 
 export function listTeamSeasons(competitionId: string): Promise<LeagueTeamSeason[]> {
-  return request<LeagueTeamSeason[]>(
+  return requestAll<LeagueTeamSeason>(
     `/competitions/${encodeURIComponent(competitionId)}/teams`,
   );
 }
 
 export function listGames(seasonId: string): Promise<LeagueGame[]> {
-  return request<LeagueGame[]>(`/seasons/${encodeURIComponent(seasonId)}/games`);
+  return requestAll<LeagueGame>(`/seasons/${encodeURIComponent(seasonId)}/games`);
 }
 
 export function createSeason(token: string, payload: SeasonPayload): Promise<LeagueSeason> {
@@ -260,7 +300,7 @@ export function listOrganizationTeams(
   token: string,
   organizationId: string,
 ): Promise<AdminTeam[]> {
-  return request<AdminTeam[]>(
+  return requestAll<AdminTeam>(
     `/admin/organizations/${encodeURIComponent(organizationId)}/teams`,
     { token },
   );
@@ -270,7 +310,7 @@ export function listOrganizationPlayers(
   token: string,
   organizationId: string,
 ): Promise<AdminPlayer[]> {
-  return request<AdminPlayer[]>(
+  return requestAll<AdminPlayer>(
     `/admin/organizations/${encodeURIComponent(organizationId)}/players`,
     { token },
   );

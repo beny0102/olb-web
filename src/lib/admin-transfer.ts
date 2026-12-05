@@ -456,6 +456,8 @@ export function importLeagueErrorMessage(
       return t("admin.transfer.error.importNotFound");
     case 409:
       return t("admin.transfer.error.importConflict");
+    case 413:
+      return t("admin.error.payloadTooLarge");
     default:
       return t("admin.transfer.error.importUnknown", { status: input.status });
   }
@@ -523,6 +525,8 @@ export function rosterImportErrorMessage(
       return t("admin.csv.error.notFound");
     case 409:
       return t("admin.csv.error.conflict");
+    case 413:
+      return t("admin.error.payloadTooLarge");
     default:
       return t("admin.csv.error.unknown", { status });
   }
