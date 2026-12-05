@@ -50,6 +50,26 @@ export function visibleRosterName(entry: DisplayableRosterEntry): string {
   return full || entry.displayName.trim() || "—";
 }
 
+export interface RedactionHitKey {
+  gameId: string;
+  eventId: string;
+  field: string;
+}
+
+/** Drops the hit that was just redacted so stale search results cannot be redacted twice. */
+export function withoutRedactedHit<T extends RedactionHitKey>(
+  hits: T[],
+  target: RedactionHitKey | null | undefined,
+): T[] {
+  if (!target) return hits;
+  return hits.filter(
+    (hit) =>
+      hit.gameId !== target.gameId ||
+      hit.eventId !== target.eventId ||
+      hit.field !== target.field,
+  );
+}
+
 export interface PrivacyFailure {
   status: number;
   detail?: string | null;

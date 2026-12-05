@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n-provider";
 import {
   redactionErrorMessage,
   redactionFieldLabel,
+  withoutRedactedHit,
 } from "@/lib/admin-privacy";
 import {
   AdminApiError,
@@ -14,6 +15,7 @@ import {
   type EventRedaction,
   type FreeTextHit,
 } from "@/lib/admin-api";
+import { ConfirmDialog } from "./privacy/confirm-dialog";
 
 const LABEL = "font-label-caps text-label-caps uppercase text-ink-muted";
 const INPUT =
@@ -115,15 +117,26 @@ export function RedactionPanel({ token }: { token: string }) {
 
   async function handleRedact() {
     if (!selected) return;
+    const hit = selected;
     setRedacting(true);
     setRedactMessage(null);
     try {
-      await createRedactions(token, selected.gameId, selected.eventId, [selected.field], reason.trim());
+      await createRedactions(token, hit.gameId, hit.eventId, [hit.field], reason.trim());
       setConfirming(false);
       setRedactMessage({ kind: "ok", text: t("admin.privacy.success") });
       setSelected(null);
       setReason("");
-      await loadRedactions(selected.gameId);
+      setHits((current) => withoutRedactedHit(current, hit));
+      await loadRedactions(hit.gameId);
+      const value = query.trim();
+      if (value.length >= 2) {
+        try {
+          const result = await searchFreeText(token, value);
+          setHits(withoutRedactedHit(result.items, hit));
+        } catch {
+          // The redaction already succeeded; keep the locally filtered results.
+        }
+      }
     } catch (error) {
       setConfirming(false);
       setRedactMessage({
@@ -352,47 +365,46 @@ export function RedactionPanel({ token }: { token: string }) {
       </div>
 
       {confirming && selected ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="privacy-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-band p-4"
+        <ConfirmDialog
+          titleId="privacy-confirm-title"
+          descriptionId="privacy-confirm-body"
+          busy={redacting}
+          fallbackFocusSelector="#privacy-search"
+          onCancel={() => setConfirming(false)}
         >
-          <div className="w-full max-w-lg border border-line bg-raised p-5">
-            <h2
-              id="privacy-confirm-title"
-              className="font-display text-headline-sm uppercase text-ink"
+          <h2
+            id="privacy-confirm-title"
+            className="font-display text-headline-sm uppercase text-ink"
+          >
+            {t("admin.privacy.confirm.title")}
+          </h2>
+          <p id="privacy-confirm-body" className="mt-3 font-body text-body-md text-ink">
+            {t("admin.privacy.confirm.body", {
+              field: redactionFieldLabel(selected.field, t),
+              seq: selected.seq,
+            })}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={DANGER}
+              disabled={redacting}
+              onClick={() => void handleRedact()}
             >
-              {t("admin.privacy.confirm.title")}
-            </h2>
-            <p className="mt-3 font-body text-body-md text-ink">
-              {t("admin.privacy.confirm.body", {
-                field: redactionFieldLabel(selected.field, t),
-                seq: selected.seq,
-              })}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <button
-                type="button"
-                className={DANGER}
-                disabled={redacting}
-                onClick={() => void handleRedact()}
-              >
-                {redacting
-                  ? t("admin.privacy.pending")
-                  : t("admin.privacy.confirm.action")}
-              </button>
-              <button
-                type="button"
-                className={BUTTON}
-                disabled={redacting}
-                onClick={() => setConfirming(false)}
-              >
-                {t("admin.privacy.cancel")}
-              </button>
-            </div>
+              {redacting
+                ? t("admin.privacy.pending")
+                : t("admin.privacy.confirm.action")}
+            </button>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={redacting}
+              onClick={() => setConfirming(false)}
+            >
+              {t("admin.privacy.cancel")}
+            </button>
           </div>
-        </div>
+        </ConfirmDialog>
       ) : null}
     </section>
   );

@@ -5,6 +5,7 @@ import {
   redactionErrorMessage,
   redactionFieldLabel,
   visibleRosterName,
+  withoutRedactedHit,
 } from "@/lib/admin-privacy";
 import { createTranslator } from "@/lib/i18n";
 
@@ -58,5 +59,19 @@ describe("admin privacy helpers", () => {
     expect(guardianEraseErrorMessage({ status: 500 }, en)).toBe(
       "Could not erase the guardian data.",
     );
+  });
+
+  it("drops only the redacted hit from stale search results", () => {
+    const hits = [
+      { gameId: "g1", eventId: "e1", field: "note.text", seq: 1, type: "note" },
+      { gameId: "g1", eventId: "e1", field: "note.tags", seq: 1, type: "note" },
+      { gameId: "g2", eventId: "e2", field: "note.text", seq: 2, type: "note" },
+    ];
+    const target = hits[0];
+    expect(withoutRedactedHit(hits, target)).toEqual([hits[1], hits[2]]);
+    expect(withoutRedactedHit(hits, null)).toBe(hits);
+    expect(
+      withoutRedactedHit(hits, { gameId: "g9", eventId: "e9", field: "note.text" }),
+    ).toEqual(hits);
   });
 });
