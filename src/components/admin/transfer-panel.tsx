@@ -142,16 +142,19 @@ export function TransferPanel({
   organizationSlug,
   seasons,
   selectedSeasonId,
+  canExportIdentified,
   onImported,
 }: {
   token: string;
   organizationSlug: string;
   seasons: LeagueSeason[];
   selectedSeasonId: string | null;
+  canExportIdentified: boolean;
   onImported: () => Promise<void> | void;
 }) {
   const { locale, t } = useI18n();
   const [exportSeasonId, setExportSeasonId] = useState(selectedSeasonId ?? "");
+  const [exportIdentified, setExportIdentified] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState<Message>(null);
   const [exportInfo, setExportInfo] = useState<{
@@ -177,7 +180,11 @@ export function TransferPanel({
     setExporting(true);
     setExportMessage(null);
     try {
-      const result = await exportLeague(token, exportSeasonId || null);
+      const result = await exportLeague(
+        token,
+        exportSeasonId || null,
+        canExportIdentified && exportIdentified,
+      );
       const blob = new Blob([result.content], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -363,6 +370,30 @@ export function TransferPanel({
                 ))}
               </select>
             </div>
+            {canExportIdentified ? (
+              <div className="mt-3 border border-line bg-surface-low p-3">
+                <label className="flex items-start gap-2 font-body text-body-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={exportIdentified}
+                    onChange={(event) => setExportIdentified(event.target.checked)}
+                    className="mt-1"
+                  />
+                  <span>{t("admin.transfer.export.identified")}</span>
+                </label>
+                <p className="mt-2 font-body text-body-sm text-ink-muted">
+                  {t("admin.transfer.export.identifiedHint")}
+                </p>
+                {exportIdentified ? (
+                  <p
+                    role="alert"
+                    className="mt-2 border-l-4 border-accent bg-accent-soft px-3 py-2 font-body text-body-sm text-ink"
+                  >
+                    {t("admin.transfer.export.identifiedWarning")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => void handleExport()}
@@ -448,6 +479,22 @@ export function TransferPanel({
                     </dd>
                   </div>
                 </dl>
+                <p
+                  className={`mt-3 border-l-4 px-3 py-2 font-body text-body-sm text-ink ${
+                    metadata.identified
+                      ? "border-accent bg-accent-soft"
+                      : "border-line bg-surface-low"
+                  }`}
+                >
+                  <span className="font-semibold">
+                    {t("admin.transfer.import.identified")}:{" "}
+                  </span>
+                  {metadata.identified
+                    ? t("admin.transfer.import.identifiedYes", {
+                        count: metadata.consents,
+                      })
+                    : t("admin.transfer.import.identifiedNo")}
+                </p>
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {bundleSummaryRows(metadata.summary, t).map((row) => (
                     <div key={row.key}>

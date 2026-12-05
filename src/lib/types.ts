@@ -232,4 +232,5 @@ export interface LeagueSeasonOverview {
 export interface LeagueTeamSeasonView {
   teamSeason: LeagueTeamSeason;
   roster: LeagueRosterEntry[];
+  identified: boolean;
 }

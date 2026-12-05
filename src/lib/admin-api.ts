@@ -399,6 +399,67 @@ export function revokeNameConsent(
   );
 }
 
+export interface FreeTextHit {
+  gameId: string;
+  eventId: string;
+  seq: number;
+  type: string;
+  field: string;
+  snippet: string;
+}
+
+export interface EventRedaction {
+  eventId: string;
+  gameId: string;
+  fieldPath: string;
+  reason: string;
+  actorUserId: string;
+  createdAt: string;
+}
+
+export function searchFreeText(
+  token: string,
+  query: string,
+): Promise<{ items: FreeTextHit[] }> {
+  return request<{ items: FreeTextHit[] }>(
+    `/admin/free-text?q=${encodeURIComponent(query)}`,
+    { token },
+  );
+}
+
+export function createRedactions(
+  token: string,
+  gameId: string,
+  eventId: string,
+  fields: string[],
+  reason: string,
+): Promise<{ redactions: EventRedaction[] }> {
+  return request<{ redactions: EventRedaction[] }>(
+    `/admin/games/${encodeURIComponent(gameId)}/events/${encodeURIComponent(eventId)}/redactions`,
+    { method: "POST", token, body: { fields, reason } },
+  );
+}
+
+export function listGameRedactions(
+  token: string,
+  gameId: string,
+): Promise<{ gameId: string; redactions: EventRedaction[] }> {
+  return request<{ gameId: string; redactions: EventRedaction[] }>(
+    `/admin/games/${encodeURIComponent(gameId)}/redactions`,
+    { token },
+  );
+}
+
+export function eraseGuardianData(
+  token: string,
+  playerId: string,
+): Promise<{ playerId: string; namePublic: boolean; cleared: number }> {
+  return request<{ playerId: string; namePublic: boolean; cleared: number }>(
+    `/admin/players/${encodeURIComponent(playerId)}/consent/guardian`,
+    { method: "DELETE", token },
+  );
+}
+
 export interface DeletePlayerResponse {
   deleted: true;
   rosterEntriesDeleted: number;
@@ -465,8 +526,12 @@ export interface LeagueExport {
 export async function exportLeague(
   token: string,
   seasonId?: string | null,
+  identified = false,
 ): Promise<LeagueExport> {
-  const query = seasonId ? `?seasonId=${encodeURIComponent(seasonId)}` : "";
+  const params = new URLSearchParams();
+  if (seasonId) params.set("seasonId", seasonId);
+  if (identified) params.set("identified", "true");
+  const query = params.size > 0 ? `?${params.toString()}` : "";
 
   let response: Response;
   try {

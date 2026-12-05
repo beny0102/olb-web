@@ -61,6 +61,7 @@ import {
   TeamSeasonCatalog,
 } from "@/components/admin/catalog-lists";
 import { OnboardingChecklist } from "@/components/admin/onboarding-checklist";
+import { RedactionPanel } from "@/components/admin/redaction-panel";
 import { TransferPanel } from "@/components/admin/transfer-panel";
 import { listUsers } from "@/lib/admin-users";
 import { scoreGamePath } from "@/lib/score";
@@ -1222,6 +1223,7 @@ export function AdminConsole() {
   const [teams, setTeams] = useState<AdminTeam[]>([]);
   const [players, setPlayers] = useState<AdminPlayer[]>([]);
   const [rosters, setRosters] = useState<Record<string, LeagueRosterEntry[]>>({});
+  const [rosterIdentified, setRosterIdentified] = useState<Record<string, boolean>>({});
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(null);
   const [gamesReload, setGamesReload] = useState(0);
@@ -1386,6 +1388,7 @@ export function AdminConsole() {
   useEffect(() => {
     if (!token || teamSeasons.length === 0) {
       setRosters({});
+      setRosterIdentified({});
       return;
     }
     let cancelled = false;
@@ -1395,12 +1398,18 @@ export function AdminConsole() {
       .then((views) => {
         if (cancelled) return;
         const next: Record<string, LeagueRosterEntry[]> = {};
-        for (const view of views) next[view.teamSeason.id] = view.roster;
+        const identified: Record<string, boolean> = {};
+        for (const view of views) {
+          next[view.teamSeason.id] = view.roster;
+          identified[view.teamSeason.id] = view.identified;
+        }
         setRosters(next);
+        setRosterIdentified(identified);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         setRosters({});
+        setRosterIdentified({});
         setLoadError(errorText(error, t));
       });
     return () => {
@@ -1805,6 +1814,7 @@ export function AdminConsole() {
                   token={token}
                   teamSeasons={teamSeasons}
                   rosters={rosters}
+                  identified={rosterIdentified}
                   onChanged={() => {
                     if (selectedCompetitionId) {
                       void refreshTeamSeasons(selectedCompetitionId);
@@ -1821,8 +1831,15 @@ export function AdminConsole() {
                   organizationSlug={organization?.slug ?? ""}
                   seasons={seasons}
                   selectedSeasonId={selectedSeasonId}
+                  canExportIdentified={orgMemberships.some(
+                    (membership) => membership.scopeId === organizationId,
+                  )}
                   onImported={refreshAfterImport}
                 />
+              </div>
+
+              <div className="xl:col-span-2">
+                <RedactionPanel token={token} />
               </div>
   
               <section

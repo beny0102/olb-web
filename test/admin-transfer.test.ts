@@ -57,6 +57,8 @@ function sampleBundle(): LeagueBundle {
     format: "olb.league/1",
     exportedAt: "2026-11-12T10:00:00.000Z",
     organization: { slug: "liga-demo", name: "Liga Demo" },
+    identified: false,
+    consents: [],
     seasons: [
       {
         id: "season-1",
@@ -213,6 +215,8 @@ describe("bundle summary and metadata", () => {
       organizationSlug: "liga-demo",
       organizationName: "Liga Demo",
       exportedAt: "2026-11-12T10:00:00.000Z",
+      identified: false,
+      consents: 0,
       summary: {
         seasons: 1,
         competitions: 1,
@@ -264,6 +268,42 @@ describe("bundle parsing", () => {
     const parsed = parseLeagueBundleText(JSON.stringify(sampleBundle()));
     expect(parsed.error).toBeNull();
     expect(parsed.bundle?.organization.slug).toBe("liga-demo");
+    expect(parsed.bundle?.identified).toBe(false);
+    expect(parsed.bundle?.consents).toEqual([]);
+  });
+
+  it("keeps an identified bundle and normalizes older bundles", () => {
+    const identified = parseLeagueBundleText(
+      JSON.stringify({
+        ...sampleBundle(),
+        identified: true,
+        consents: [
+          {
+            playerId: "player-1",
+            scope: "public_name",
+            status: "active",
+            guardianName: "Ana",
+            relationship: "madre",
+            grantedAt: "2026-11-01T00:00:00.000Z",
+            revokedAt: null,
+            recordedBy: "user-1",
+          },
+        ],
+      }),
+    );
+    expect(identified.bundle?.identified).toBe(true);
+    expect(identified.bundle?.consents).toHaveLength(1);
+    expect(leagueBundleMetadata(identified.bundle!).identified).toBe(true);
+
+    const legacy = parseLeagueBundleText(
+      JSON.stringify({
+        ...sampleBundle(),
+        identified: undefined,
+        consents: undefined,
+      }),
+    );
+    expect(legacy.bundle?.identified).toBe(false);
+    expect(legacy.bundle?.consents).toEqual([]);
   });
 });
 
@@ -497,6 +537,13 @@ describe("exportLeague", () => {
     const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("http://localhost:3001/admin/export");
     expect(result.fileName).toBe("liga-demo-league.json");
+  });
+
+  it("requests an identified export explicitly", async () => {
+    const fetchMock = mockFetch(() => jsonResponse(200, sampleBundle()));
+    await exportLeague(TOKEN, null, true);
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:3001/admin/export?identified=true");
   });
 
   it("keeps the API status and payload on failure", async () => {

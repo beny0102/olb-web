@@ -12,15 +12,19 @@ import {
 } from "@/lib/admin";
 import {
   AdminApiError,
+  createRedactions,
   deleteCompetition,
   deletePlayer,
   deleteRosterEntry,
   deleteSeason,
   deleteTeam,
   deleteTeamSeason,
+  eraseGuardianData,
   getTeamSeason,
+  listGameRedactions,
   listOrganizationPlayers,
   listOrganizationTeams,
+  searchFreeText,
   updateCompetition,
   updatePlayer,
   updateRosterEntry,
@@ -166,15 +170,52 @@ describe("organization catalog reads", () => {
     expect(teamInit.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
   });
 
-  it("reads a team season with its roster", async () => {
+  it("reads a team season with its roster and identification state", async () => {
     const fetchMock = mockFetch(() =>
-      jsonResponse(200, { teamSeason: { id: "ts-1" }, roster: [] }),
+      jsonResponse(200, { teamSeason: { id: "ts-1" }, roster: [], identified: false }),
     );
 
     const view = await getTeamSeason(TOKEN, "ts-1");
 
     expect(view.teamSeason.id).toBe("ts-1");
+    expect(view.identified).toBe(false);
     expect(fetchMock.mock.calls[0]?.[0]).toContain("/team-seasons/ts-1");
+  });
+});
+
+describe("privacy endpoints", () => {
+  it("searches free text, lists and creates redactions, and erases guardian data", async () => {
+    const fetchMock = mockFetch((url) => {
+      if (url.includes("/admin/free-text")) {
+        return jsonResponse(200, { items: [] });
+      }
+      if (url.endsWith("/redactions") && url.includes("/events/ev-1/")) {
+        return jsonResponse(201, { redactions: [] });
+      }
+      if (url.includes("/redactions")) {
+        return jsonResponse(200, { gameId: "game-1", redactions: [] });
+      }
+      return jsonResponse(200, { playerId: "p-1", namePublic: false, cleared: 1 });
+    });
+
+    await searchFreeText(TOKEN, "Juan Pérez");
+    await createRedactions(TOKEN, "game-1", "ev-1", ["note.text"], "Dato personal");
+    await listGameRedactions(TOKEN, "game-1");
+    await eraseGuardianData(TOKEN, "p-1");
+
+    const calls = fetchMock.mock.calls as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe(
+      "http://localhost:3001/admin/free-text?q=Juan%20P%C3%A9rez",
+    );
+    expect(calls[1]?.[0]).toContain("/admin/games/game-1/events/ev-1/redactions");
+    expect(calls[1]?.[1].method).toBe("POST");
+    expect(calls[1]?.[1].body).toBe(
+      JSON.stringify({ fields: ["note.text"], reason: "Dato personal" }),
+    );
+    expect(calls[2]?.[0]).toContain("/admin/games/game-1/redactions");
+    expect(calls[3]?.[0]).toContain("/admin/players/p-1/consent/guardian");
+    expect(calls[3]?.[1].method).toBe("DELETE");
+    expect(calls[0]?.[1].headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
   });
 });
 

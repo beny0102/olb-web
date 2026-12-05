@@ -16,8 +16,13 @@ import {
   type AdminTeam,
 } from "@/lib/admin";
 import {
+  guardianEraseErrorMessage,
+  visibleRosterName,
+} from "@/lib/admin-privacy";
+import {
   AdminApiError,
   deleteCompetition,
+  eraseGuardianData,
   deletePlayer,
   deleteRosterEntry,
   deleteSeason,
@@ -1084,6 +1089,7 @@ export function PlayerCatalog({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [consentForId, setConsentForId] = useState<string | null>(null);
+  const [erasingId, setErasingId] = useState<string | null>(null);
   const [guardianName, setGuardianName] = useState("");
   const [relationship, setRelationship] = useState("");
   const { t } = useI18n();
@@ -1092,6 +1098,7 @@ export function PlayerCatalog({
     setMessage(null);
     setConfirmingId(null);
     setConsentForId(null);
+    setErasingId(null);
     setEditingId(player.id);
     setFirstName(player.firstName);
     setLastName(player.lastName);
@@ -1101,6 +1108,7 @@ export function PlayerCatalog({
     setMessage(null);
     setEditingId(null);
     setConfirmingId(null);
+    setErasingId(null);
     setConsentForId(player.id);
     setGuardianName("");
     setRelationship("");
@@ -1136,6 +1144,7 @@ export function PlayerCatalog({
   async function handleRevokeConsent(player: AdminPlayer) {
     setPending(true);
     setMessage(null);
+    setErasingId(null);
     try {
       await revokeNameConsent(token, player.id);
       setMessage({
@@ -1147,6 +1156,38 @@ export function PlayerCatalog({
       await onChanged();
     } catch (error) {
       setMessage({ kind: "error", text: errorText(error, t) });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function beginGuardianErase(player: AdminPlayer) {
+    setMessage(null);
+    setEditingId(null);
+    setConsentForId(null);
+    setConfirmingId(null);
+    setErasingId(player.id);
+  }
+
+  async function handleGuardianErase(player: AdminPlayer) {
+    setPending(true);
+    setMessage(null);
+    try {
+      await eraseGuardianData(token, player.id);
+      setErasingId(null);
+      setMessage({
+        kind: "ok",
+        text: t("admin.catalog.players.guardianErase.success"),
+      });
+      await onChanged();
+    } catch (error) {
+      setMessage({
+        kind: "error",
+        text:
+          error instanceof AdminApiError
+            ? guardianEraseErrorMessage(error, t)
+            : t("admin.catalog.players.guardianErase.errorGeneric"),
+      });
     } finally {
       setPending(false);
     }
@@ -1288,6 +1329,16 @@ export function PlayerCatalog({
                           {t("admin.catalog.players.authorizeName")}
                         </button>
                       )}
+                      {!player.namePublic ? (
+                        <button
+                          type="button"
+                          className={SMALL_BUTTON}
+                          disabled={pending}
+                          onClick={() => beginGuardianErase(player)}
+                        >
+                          {t("admin.catalog.players.guardianErase.action")}
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className={SMALL_DANGER}
@@ -1329,6 +1380,21 @@ export function PlayerCatalog({
                           </Field>
                         </div>
                       </Editor>
+                    </td>
+                  </tr>
+                ) : null}
+                {erasingId === player.id ? (
+                  <tr>
+                    <td colSpan={4} className="border-b border-line px-2 pb-3">
+                      <Confirm
+                        pending={pending}
+                        text={t("admin.catalog.players.guardianErase.confirmBody", {
+                          name: `${player.firstName} ${player.lastName}`,
+                        })}
+                        label={t("admin.catalog.players.guardianErase.confirm")}
+                        onConfirm={() => void handleGuardianErase(player)}
+                        onCancel={() => setErasingId(null)}
+                      />
                     </td>
                   </tr>
                 ) : null}
@@ -1650,11 +1716,13 @@ export function RosterCatalog({
   token,
   teamSeasons,
   rosters,
+  identified,
   onChanged,
 }: {
   token: string;
   teamSeasons: LeagueTeamSeason[];
   rosters: Record<string, LeagueRosterEntry[]>;
+  identified: Record<string, boolean>;
   onChanged: () => Promise<void> | void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1699,7 +1767,7 @@ export function RosterCatalog({
       setMessage({
         kind: "ok",
         text: t("admin.catalog.roster.updated", {
-          name: `${entry.firstName} ${entry.lastName}`,
+          name: visibleRosterName(entry),
         }),
       });
       await onChanged();
@@ -1719,7 +1787,7 @@ export function RosterCatalog({
       setMessage({
         kind: "ok",
         text: t("admin.catalog.roster.deleted", {
-          name: `${entry.firstName} ${entry.lastName}`,
+          name: visibleRosterName(entry),
         }),
       });
       await onChanged();
@@ -1746,6 +1814,7 @@ export function RosterCatalog({
         <div className="mt-4 space-y-6">
           {teamSeasons.map((teamSeason) => {
             const entries = rosters[teamSeason.id] ?? [];
+            const namesHidden = identified[teamSeason.id] === false;
             return (
               <div key={teamSeason.id} className="border-t border-line pt-4 first:border-t-0 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1766,6 +1835,11 @@ export function RosterCatalog({
                   teamSeason={teamSeason}
                   onImported={onChanged}
                 />
+                {namesHidden ? (
+                  <p className="mt-2 border-l-4 border-line bg-surface-low px-3 py-2 font-body text-body-sm text-ink-muted">
+                    {t("admin.catalog.roster.identifiedHidden")}
+                  </p>
+                ) : null}
                 {entries.length === 0 ? (
                   <p className="mt-2 font-body text-body-sm text-ink-muted">
                     {t("admin.catalog.roster.emptyTeam")}
@@ -1787,7 +1861,7 @@ export function RosterCatalog({
                         <Fragment key={entry.id}>
                           <tr>
                             <td className={CELL}>
-                              {entry.firstName} {entry.lastName}
+                              {visibleRosterName(entry)}
                             </td>
                             <td className={CELL}>{entry.jersey ?? "—"}</td>
                             <td className={CELL}>{entry.primaryPosition ?? "—"}</td>

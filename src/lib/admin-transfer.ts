@@ -76,6 +76,18 @@ export interface LeagueBundleGame {
   rulesProfile: unknown | null;
 }
 
+/** Consent rows only travel in an identified export; import ignores them. */
+export interface LeagueBundleConsent {
+  playerId: string;
+  scope: string;
+  status: string;
+  guardianName: string | null;
+  relationship: string | null;
+  grantedAt: string;
+  revokedAt: string | null;
+  recordedBy: string | null;
+}
+
 export interface LeagueBundleOrganization {
   slug: string;
   name: string;
@@ -89,6 +101,8 @@ export interface LeagueBundle {
   teams: LeagueBundleTeam[];
   teamSeasons: LeagueBundleTeamSeason[];
   games: LeagueBundleGame[];
+  identified: boolean;
+  consents: LeagueBundleConsent[];
 }
 
 export interface LeagueBundleSummary {
@@ -106,6 +120,8 @@ export interface LeagueBundleMetadata {
   organizationSlug: string;
   organizationName: string;
   exportedAt: string;
+  identified: boolean;
+  consents: number;
   summary: LeagueBundleSummary;
 }
 
@@ -173,6 +189,8 @@ export function leagueBundleMetadata(bundle: unknown): LeagueBundleMetadata {
     organizationSlug: stringOf(organization.slug),
     organizationName: stringOf(organization.name),
     exportedAt: stringOf(root.exportedAt),
+    identified: root.identified === true,
+    consents: arrayOf(root.consents).length,
     summary: summarizeBundle(bundle),
   };
 }
@@ -219,7 +237,12 @@ export function parseLeagueBundleText(
     };
   }
 
-  return { bundle: payload as unknown as LeagueBundle, error: null };
+  const bundle: LeagueBundle = {
+    ...(payload as unknown as LeagueBundle),
+    identified: payload.identified === true,
+    consents: Array.isArray(payload.consents) ? (payload.consents as LeagueBundleConsent[]) : [],
+  };
+  return { bundle, error: null };
 }
 
 /** Human readable file size in the active locale. */
