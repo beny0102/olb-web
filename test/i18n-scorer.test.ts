@@ -129,7 +129,7 @@ describe("scorer libs honor the translator", () => {
     );
     expect(errors.token).toBe("The setup token is required.");
     expect(errors.organizationSlug).toContain("lowercase");
-    expect(errors.adminPassword).toContain("10");
+    expect(errors.adminPassword).toContain("12");
     expect(setupErrorMessage(401, en)).toBe("Invalid setup token.");
     expect(setupErrorMessage(409, en)).toContain("already configured");
     expect(setupErrorMessage(401)).toBe("Token de configuración inválido.");
