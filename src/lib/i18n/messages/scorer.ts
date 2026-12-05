@@ -346,6 +346,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.lineup.error.missingName": "Cada jugador necesita un nombre.",
   "scorer.lineup.error.slotRange": "Los turnos al bate deben ser números enteros del 1 al 12.",
   "scorer.lineup.error.duplicateSlots": "Hay turnos al bate repetidos.",
+  "scorer.lineup.error.duplicatePosition":
+    "Hay {count} jugadores en la posición {position}. Cada posición defensiva y el bateador designado admiten un solo jugador.",
   "scorer.lineup.error.dhNotAllowed":
     "El bateador designado no está permitido con las reglas actuales.",
   "scorer.lineup.error.missingPitcher": "Falta el pitcher de la alineación.",
@@ -1029,6 +1031,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.lineup.error.missingName": "Every player needs a name.",
   "scorer.lineup.error.slotRange": "Batting slots must be whole numbers from 1 to 12.",
   "scorer.lineup.error.duplicateSlots": "There are duplicate batting slots.",
+  "scorer.lineup.error.duplicatePosition":
+    "There are {count} players at position {position}. Each defensive position and the designated hitter allow only one player.",
   "scorer.lineup.error.dhNotAllowed": "The designated hitter is not allowed under the current rules.",
   "scorer.lineup.error.missingPitcher": "The lineup is missing its pitcher.",
   "scorer.lineup.error.pitcherOrDh":

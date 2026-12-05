@@ -4,6 +4,34 @@ import { localized } from "./messages";
 import { DEFAULT_RULES, type RulesProfile } from "./rules";
 import type { FieldingPosition, Lineup, Player } from "./types";
 
+const DEFENSIVE_POSITIONS: FieldingPosition[] = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+];
+
+/**
+ * The position for a newly added batter. A free defensive position wins so an
+ * expanded lineup never opens with duplicates. Once all nine are taken the
+ * batter becomes the DH, and any further one is a pinch hitter: unlike the DH,
+ * PH and PR may repeat, so the editor never assigns a second designated hitter.
+ */
+export function nextBatterPosition(
+  players: readonly Pick<Player, "position">[],
+): FieldingPosition {
+  const used = new Set(players.map((player) => player.position));
+  const free = DEFENSIVE_POSITIONS.find((position) => !used.has(position));
+  if (free) return free;
+  if (!used.has("DH")) return "DH";
+  return "PH";
+}
+
 /** The batters in plate-appearance order. */
 export function battingOrder(lineup: Lineup): Player[] {
   return [...lineup.players].sort((a, b) => a.battingSlot - b.battingSlot);
@@ -87,6 +115,23 @@ export function validateLineup(
     errors.push(
       localized(t, "scorer.lineup.error.duplicateSlots", "Hay turnos al bate repetidos."),
     );
+  }
+
+  const positionCounts = new Map<FieldingPosition, number>();
+  for (const player of players) {
+    positionCounts.set(player.position, (positionCounts.get(player.position) ?? 0) + 1);
+  }
+  for (const [position, count] of positionCounts) {
+    if (count > 1 && position !== "PH" && position !== "PR") {
+      errors.push(
+        localized(
+          t,
+          "scorer.lineup.error.duplicatePosition",
+          `Hay ${count} jugadores en la posición ${position}. Cada posición defensiva y el bateador designado admiten un solo jugador.`,
+          { position, count },
+        ),
+      );
+    }
   }
 
   const hasDesignatedHitter = players.some((player) => player.position === "DH");
