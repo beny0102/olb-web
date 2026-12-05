@@ -5,7 +5,7 @@ declare global {
     __scoreSwCalls?: Array<{ path: string; scope?: string }>;
   }
 }
-import { installApiMock } from "./support/api-mock";
+import { BROWSER_API_ORIGIN, installApiMock } from "./support/api-mock";
 import { collectCspViolations, expectNoCspViolations } from "./support/csp";
 import {
   AWAY,
@@ -34,6 +34,43 @@ test.describe("scorer", () => {
     await expect(page.getByRole("button", { name: "Bola" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Strike" })).toBeVisible();
     await expectNoCspViolations(violations);
+  });
+
+  test("an expired session returns to login and keeps local games", async ({ page }) => {
+    await installApiMock(page);
+    await page.goto("/score");
+    await page.getByLabel("Correo").fill("anotador@olb.test");
+    await page.getByLabel("Contraseña").fill("correct-password");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("link", { name: "Nuevo juego" })).toBeVisible();
+
+    await seedScorerGame(page);
+    await page.reload();
+    await expect(page.getByText(`${AWAY} @ ${HOME}`)).toBeVisible();
+
+    // Expire the session only on the next load: the login form must return
+    // while the game stored in IndexedDB stays on this device.
+    await page.route(`${BROWSER_API_ORIGIN}/auth/me`, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ message: "Unauthorized" }),
+      });
+    });
+    await page.reload();
+
+    await expect(
+      page.getByRole("heading", { name: "Entrar a la liga" }),
+    ).toBeVisible();
+    await expect(page.getByText(`${AWAY} @ ${HOME}`)).toBeVisible();
+    expect(
+      await page.evaluate(() => localStorage.getItem("olb.admin.token")),
+    ).toBeNull();
   });
 
   test("a second tab of the same game is read-only", async ({ page, context }) => {
