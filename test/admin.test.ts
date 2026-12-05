@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  adminConflictMessage,
   adminErrorMessage,
   competitionPayload,
   gameDeleteErrorMessage,
@@ -153,6 +154,23 @@ describe("admin error messages", () => {
     expect(adminErrorMessage(409)).toContain("Ya existe");
     expect(adminErrorMessage(400)).toContain("datos");
     expect(adminErrorMessage(0)).toContain("API");
+    expect(adminErrorMessage(413)).toContain("1 MB");
+    expect(adminErrorMessage(429)).toContain("Demasiadas");
+    expect(adminErrorMessage(503)).toContain("no está disponible");
+  });
+
+  it("keeps the meaning of known 409 details", () => {
+    expect(adminConflictMessage("email already exists")).toContain("correo");
+    expect(adminConflictMessage("an admin cannot disable their own account")).toContain(
+      "tu propia cuenta",
+    );
+    expect(adminConflictMessage("player still has roster entries; use force=true")).toContain(
+      "datos relacionados",
+    );
+    expect(adminConflictMessage("only a scheduled game can be deleted")).toContain(
+      "cambió de estado",
+    );
+    expect(adminConflictMessage(null)).toContain("Ya existe");
   });
 
   it("falls back to the numeric status for an unknown error", () => {

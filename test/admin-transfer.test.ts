@@ -491,6 +491,9 @@ describe("error mapping", () => {
     expect(
       importLeagueErrorMessage({ status: 0, code: null, detail: null }, context),
     ).toContain("conectar");
+    expect(
+      importLeagueErrorMessage({ status: 413, code: null, detail: null }, context),
+    ).toContain("1 MB");
   });
 
   it("maps roster CSV failures", () => {
@@ -503,6 +506,7 @@ describe("error mapping", () => {
     expect(rosterImportErrorMessage(404)).toContain("inscripción");
     expect(rosterImportErrorMessage(409)).toContain("roster cambió");
     expect(rosterImportErrorMessage(0)).toContain("conectar");
+    expect(rosterImportErrorMessage(413)).toContain("1 MB");
   });
 });
 

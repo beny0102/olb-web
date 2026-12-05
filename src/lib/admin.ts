@@ -515,11 +515,41 @@ export function adminErrorMessage(status: number, t: Translate = es): string {
       return t("admin.error.notFound");
     case 409:
       return t("admin.error.conflict");
+    case 413:
+      return t("admin.error.payloadTooLarge");
+    case 429:
+      return t("admin.error.tooMany");
     case 500:
       return t("admin.error.server");
+    case 503:
+      return t("admin.error.unavailable");
     default:
       return t("admin.error.unknownStatus", { status });
   }
+}
+
+/**
+ * `409` from the admin API carries the reason in `detail`; keep the copy
+ * specific instead of telling every operator that a record already exists.
+ */
+export function adminConflictMessage(detail: string | null, t: Translate = es): string {
+  const value = (detail ?? "").toLowerCase();
+  if (value.includes("email already exists")) {
+    return t("admin.error.conflictEmail");
+  }
+  if (value.includes("cannot disable their own account")) {
+    return t("admin.error.conflictSelfDisable");
+  }
+  if (value.includes("active public-name consent")) {
+    return t("admin.error.conflictConsent");
+  }
+  if (value.includes("still has") || value.includes("has events and cannot be deleted")) {
+    return t("admin.error.conflictInUse");
+  }
+  if (value.includes("only a scheduled")) {
+    return t("admin.error.conflictState");
+  }
+  return t("admin.error.conflict");
 }
 
 export function loginErrorMessage(status: number, t: Translate = es): string {

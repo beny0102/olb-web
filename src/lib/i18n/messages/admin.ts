@@ -28,7 +28,19 @@ export const adminEs: MessageCatalog = {
   "admin.error.forbidden": "No tienes permiso para esta operación.",
   "admin.error.notFound": "La referencia seleccionada ya no existe. Actualiza las listas.",
   "admin.error.conflict": "Ya existe un registro con esos datos.",
+  "admin.error.conflictEmail": "Ya existe una cuenta con ese correo.",
+  "admin.error.conflictSelfDisable": "No puedes deshabilitar tu propia cuenta.",
+  "admin.error.conflictConsent":
+    "El jugador ya tiene un consentimiento de nombre público activo.",
+  "admin.error.conflictInUse":
+    "El registro todavía tiene datos relacionados. Elimínalos o desactívalos primero.",
+  "admin.error.conflictState":
+    "El registro cambió de estado. Recarga y vuelve a intentarlo.",
+  "admin.error.payloadTooLarge": "El archivo o los datos superan el límite de 1 MB.",
+  "admin.error.tooMany": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
   "admin.error.server": "La API falló al guardar. Inténtalo de nuevo.",
+  "admin.error.unavailable":
+    "El servicio no está disponible ahora mismo. No es un problema de tu conexión.",
   "admin.error.unknownStatus": "La API respondió con un error inesperado ({status}).",
   "admin.error.loginInvalid": "Correo o contraseña incorrectos.",
   "admin.delete.game.events": "El juego ya tiene eventos registrados y no se puede cancelar.",
@@ -709,7 +721,19 @@ export const adminEn: MessageCatalog = {
   "admin.error.forbidden": "You do not have permission for this operation.",
   "admin.error.notFound": "The selected reference no longer exists. Refresh the lists.",
   "admin.error.conflict": "A record with that data already exists.",
+  "admin.error.conflictEmail": "An account with that email already exists.",
+  "admin.error.conflictSelfDisable": "You cannot disable your own account.",
+  "admin.error.conflictConsent":
+    "The player already has an active public-name consent.",
+  "admin.error.conflictInUse":
+    "The record still has related data. Remove or deactivate it first.",
+  "admin.error.conflictState":
+    "The record changed state. Reload and try again.",
+  "admin.error.payloadTooLarge": "The file or data exceeds the 1 MB limit.",
+  "admin.error.tooMany": "Too many requests. Wait a moment and try again.",
   "admin.error.server": "The API failed to save. Try again.",
+  "admin.error.unavailable":
+    "The service is temporarily unavailable. This is not your connection.",
   "admin.error.unknownStatus": "The API returned an unexpected error ({status}).",
   "admin.error.loginInvalid": "Incorrect email or password.",
   "admin.delete.game.events": "This game already has recorded events and cannot be cancelled.",

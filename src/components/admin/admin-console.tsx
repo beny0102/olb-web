@@ -7,6 +7,7 @@ import { APP_TIME_ZONE, LOCALE_TAG } from "@/lib/i18n/config";
 import type { Locale, Translate } from "@/lib/i18n";
 import {
   ADMIN_TOKEN_KEY,
+  adminConflictMessage,
   adminErrorMessage,
   competitionPayload,
   gameDeleteErrorMessage,
@@ -84,9 +85,10 @@ const BUTTON =
 const EMPTY = "font-body text-body-sm text-ink-muted";
 
 function errorText(error: unknown, t: Translate): string {
-  return error instanceof AdminApiError
-    ? adminErrorMessage(error.status, t)
-    : t("admin.error.unexpected");
+  if (!(error instanceof AdminApiError)) return t("admin.error.unexpected");
+  return error.status === 409
+    ? adminConflictMessage(error.detail, t)
+    : adminErrorMessage(error.status, t);
 }
 
 function formatTimestamp(value: string | null, localeTag: string): string | null {
