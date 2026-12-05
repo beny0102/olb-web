@@ -1,6 +1,7 @@
 import type { Event } from "@olb/contract/types";
+import type { AnyEvent } from "./scorer/event";
 
-export type { Event };
+export type { AnyEvent, Event };
 
 export interface GameRecord {
   id: string;

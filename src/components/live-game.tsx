@@ -18,9 +18,11 @@ import {
   mergeEvents,
   parseStreamMessage,
   shouldApplyState,
+  streamCursor,
 } from "@/lib/live-stream";
+import { isKnownEvent } from "@/lib/scorer/event";
 import type { Translate } from "@/lib/i18n/types";
-import type { BoxScore, Event, GameRecord, GameState } from "@/lib/types";
+import type { AnyEvent, BoxScore, GameRecord, GameState } from "@/lib/types";
 
 type Connection = "stream" | "polling" | "offline" | "demo";
 type ViewerPhase = Connection | "final" | "scheduled";
@@ -109,14 +111,14 @@ export function LiveGame({
 }: {
   game: GameRecord;
   initialState: GameState;
-  initialEvents: Event[];
+  initialEvents: AnyEvent[];
   initialBoxScore?: BoxScore | null;
   demo?: boolean;
 }) {
   const { locale, t } = useI18n();
   const localeTag = LOCALE_TAG[locale];
   const [state, setState] = useState<GameState>(initialState);
-  const [events, setEvents] = useState<Event[]>(initialEvents);
+  const [events, setEvents] = useState<AnyEvent[]>(initialEvents);
   const [boxScore, setBoxScore] = useState<BoxScore | null>(initialBoxScore);
   const [connection, setConnection] = useState<Connection>(demo ? "demo" : "stream");
   const lastSeq = useRef(initialState.lastSeq);
@@ -176,13 +178,17 @@ export function LiveGame({
       }
     };
 
-    const applyState = (next: GameState, channel: "stream" | "polling") => {
+    const applyState = (
+      next: GameState,
+      channel: "stream" | "polling",
+      cursor: number,
+    ) => {
       const previousSeq = lastSeq.current;
       const previousStatus = status.current;
-      if (!shouldApplyState(previousSeq, next)) return;
-      const advanced = next.lastSeq > previousSeq;
+      if (!shouldApplyState(previousSeq, cursor)) return;
+      const advanced = cursor > previousSeq;
 
-      lastSeq.current = next.lastSeq;
+      lastSeq.current = cursor;
       status.current = next.status;
       setState(next);
       setConnection(channel);
@@ -195,7 +201,7 @@ export function LiveGame({
       if (document.hidden) return;
       try {
         const snapshot = await clientState(game.id);
-        if (!cancelled) applyState(snapshot, "polling");
+        if (!cancelled) applyState(snapshot, "polling", snapshot.lastSeq);
       } catch {
         if (!cancelled) setConnection("offline");
       }
@@ -217,7 +223,7 @@ export function LiveGame({
       source.onmessage = (message) => {
         if (cancelled) return;
         const parsed = parseStreamMessage(message.data);
-        if (parsed) applyState(parsed.state, "stream");
+        if (parsed) applyState(parsed.state, "stream", streamCursor(parsed));
       };
       source.onerror = () => {
         if (cancelled) return;
@@ -238,13 +244,15 @@ export function LiveGame({
     };
   }, [game.id, demo]);
 
+  const knownEvents = useMemo(() => events.filter(isKnownEvent), [events]);
+
   const lastPitch = useMemo(() => {
-    for (let index = events.length - 1; index >= 0; index -= 1) {
-      const event = events[index]!;
+    for (let index = knownEvents.length - 1; index >= 0; index -= 1) {
+      const event = knownEvents[index]!;
       if (event.type === "pitch") return event;
     }
     return null;
-  }, [events]);
+  }, [knownEvents]);
 
   const phase: ViewerPhase =
     connection === "demo" || connection === "offline"
@@ -281,7 +289,7 @@ export function LiveGame({
             {boxScore && (state.status === "live" || state.status === "final") ? (
               <BoxScorePanel game={game} boxScore={boxScore} />
             ) : null}
-            <EventFeed events={events} />
+            <EventFeed events={knownEvents} />
           </div>
 
           <div className="flex min-w-0 flex-col gap-6">
