@@ -5,6 +5,7 @@ import type { AnyEvent } from "../../src/lib/scorer/event";
 import { gameStart, pitch } from "../../src/lib/scorer/events";
 import { DEFAULT_RULES } from "../../src/lib/scorer/rules";
 import {
+  exportGameForSupport,
   exportLocalBundle,
   importLocalBundle,
   LOCAL_BUNDLE_FORMAT,
@@ -162,6 +163,68 @@ describe("local bundle import", () => {
       );
     }
     expect(await target.listGames()).toEqual([]);
+  });
+
+  it("re-queues a failed event instead of importing it as failed", async () => {
+    const source = new MemoryGameStore();
+    await source.putGame(localGame());
+    await source.appendEvent(gameId, gameStart(gameId, 0));
+    await source.appendEvent(gameId, pitchEvent(1));
+    await source.markFailed(gameId, 1, {
+      status: 409,
+      message: "rechazado",
+      at: "2026-04-12T00:00:00.000Z",
+    });
+    const bundle = await exportLocalBundle(source);
+
+    const target = new MemoryGameStore();
+    const summary = await importLocalBundle(bundle, target);
+
+    expect(summary).toEqual({ games: 1, events: 2, skipped: 0 });
+    const events = await target.listEvents(gameId);
+    expect(events.map((entry) => entry.status)).toEqual(["pending", "pending"]);
+  });
+
+  it("never imports a discarded event or its local amendment", async () => {
+    const source = new MemoryGameStore();
+    await source.putGame(localGame());
+    await source.appendEvent(gameId, gameStart(gameId, 0));
+    await source.appendEvent(gameId, pitchEvent(1));
+    await source.markFailed(gameId, 1, {
+      status: 409,
+      message: "rechazado",
+      at: "2026-04-12T00:00:00.000Z",
+    });
+    await source.discardFailedEvent(gameId, 1);
+    const bundle = await exportLocalBundle(source);
+
+    const target = new MemoryGameStore();
+    const summary = await importLocalBundle(bundle, target);
+
+    expect(summary).toEqual({ games: 1, events: 1, skipped: 2 });
+    const events = await target.listEvents(gameId);
+    expect(events.map((entry) => entry.event.type)).toEqual(["game.start"]);
+  });
+
+  it("exports one game with failure metadata for support", async () => {
+    const store = new MemoryGameStore();
+    await store.putGame(localGame());
+    await store.appendEvent(gameId, gameStart(gameId, 0));
+    await store.appendEvent(gameId, pitchEvent(1));
+    await store.markFailed(gameId, 1, {
+      status: 400,
+      message: "Los datos no son válidos.",
+      serverMessage: "invalid payload",
+      at: "2026-04-12T00:00:00.000Z",
+    });
+
+    const bundle = await exportGameForSupport(gameId, store);
+
+    expect(bundle?.games[0]?.events[1]?.failure).toMatchObject({
+      status: 400,
+      serverMessage: "invalid payload",
+    });
+    expect(await exportGameForSupport(uuid7(), store)).toBeNull();
   });
 
   it("imports an empty bundle without touching the store", async () => {

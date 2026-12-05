@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   apiBase,
+  apiErrorLabel,
   createGame,
   createProposal,
   fetchJson,
@@ -10,12 +11,14 @@ import {
   listGameEvents,
   listGames,
   listProposals,
+  messageForStatus,
   resolveProposal,
   toLocalGame,
   type ApiGame,
   type Proposal,
 } from "../../src/lib/scorer/api";
-import { DEFAULT_RULES } from "../../src/lib/scorer/rules";
+import { gameStart } from "../../src/lib/scorer/events";
+import { DEFAULT_RULES, normalizeRules } from "../../src/lib/scorer/rules";
 
 const game: ApiGame = {
   id: "0192f3a2-0100-7000-8000-000000000002",
@@ -89,6 +92,25 @@ describe("fetchJson", () => {
     });
   });
 
+  it("keeps Retry-After from a 429", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchMock(() =>
+        response({ message: "too many requests" }, 429, {
+          "retry-after": "12",
+        }),
+      ),
+    );
+
+    await expect(fetchJson("/games")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 429,
+      code: "rateLimited",
+      retryAfterMs: 12_000,
+      message: "El servidor limitó las solicitudes. Inténtalo de nuevo en 12 s.",
+    });
+  });
+
   it("turns 500 into a Spanish ApiError", async () => {
     vi.stubGlobal("fetch", fetchMock(() => response({ message: "boom" }, 500)));
 
@@ -140,6 +162,72 @@ describe("fetchJson", () => {
     const error = await fetchJson("/games/missing").catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(404);
+  });
+});
+
+describe("messageForStatus", () => {
+  it.each([
+    [400, "", "invalid"],
+    [401, "", "session"],
+    [403, "", "forbidden"],
+    [404, "", "notFound"],
+    [413, "", "tooLarge"],
+    [503, "", "unavailable"],
+    [500, "", "server"],
+  ])("maps %i to %s", (status, detail, code) => {
+    expect(messageForStatus(status, detail).code).toBe(code);
+  });
+
+  it.each([
+    ["event id belongs to another game", "eventGame"],
+    ["game already started; it is live", "started"],
+    ["game is already final", "terminal"],
+    ["game is already forfeit", "terminal"],
+    ["proposal changed while it was being resolved; retry", "proposalChanged"],
+    ["finalScore does not match the folded score", "finalScore"],
+  ])("discriminates the 409 detail %s", (detail, code) => {
+    expect(messageForStatus(409, detail).code).toBe(code);
+  });
+
+  it("maps the legacy 403 detail before the generic forbidden case", () => {
+    expect(
+      messageForStatus(
+        403,
+        "legacy game has no organization; organization admin required",
+      ),
+    ).toMatchObject({
+      code: "legacy",
+      message:
+        "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
+    });
+  });
+
+  it("falls back to the generic 409 when the detail is unknown", () => {
+    expect(messageForStatus(409, "conflict")).toEqual({
+      message: "Ese juego ya existe o ya tiene eventos.",
+      code: "conflict",
+    });
+  });
+
+  it("uses Retry-After seconds in the 429 message", () => {
+    expect(messageForStatus(429, "", 30_000).message).toContain("30 s");
+    expect(messageForStatus(429).message).toContain("más tarde");
+  });
+
+  it("picks the localized rate-limit label with and without Retry-After", () => {
+    const withRetry = new ApiError(429, "rate limited", "rateLimited", {
+      retryAfterMs: 30_000,
+    });
+    const withoutRetry = new ApiError(429, "rate limited", "rateLimited");
+    const t = (key: string, values?: Record<string, string | number>) =>
+      `${key}:${values?.seconds ?? ""}`;
+
+    expect(apiErrorLabel(withRetry, t)).toBe(
+      "scorer.api.error.rateLimited:30",
+    );
+    expect(apiErrorLabel(withoutRetry, t)).toBe(
+      "scorer.api.error.rateLimitedLater:0",
+    );
   });
 });
 
@@ -372,5 +460,13 @@ describe("toLocalGame", () => {
       lineups: { home: null, away: null },
       rules: DEFAULT_RULES,
     });
+  });
+
+  it("derives rules from the imported log instead of the defaults", () => {
+    const start = gameStart(game.id, 0, { rules: { innings: 7 } });
+
+    expect(toLocalGame(game, [start]).rules).toEqual(
+      normalizeRules({ innings: 7 }),
+    );
   });
 });

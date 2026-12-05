@@ -63,9 +63,50 @@ export interface LocalGame {
   teamSeasonIds?: { home: string; away: string };
 }
 
+/**
+ * `pending` waits in the outbox, `synced` was accepted, `failed` was rejected
+ * with a status the server will not change on retry, `local` is a bookkeeping
+ * event that must never be uploaded, and `discarded` is a failed event the
+ * user explicitly removed from the local projection.
+ */
+export type StoredEventStatus =
+  | "pending"
+  | "synced"
+  | "failed"
+  | "local"
+  | "discarded";
+
+/** Why the server rejected an event for good. Kept for the support export. */
+export interface EventFailure {
+  status: number;
+  /** Localized message shown in the resolution panel. */
+  message: string;
+  /** The API's own detail, kept verbatim for support. */
+  serverMessage?: string;
+  at: string;
+}
+
 export interface StoredEvent {
   gameId: string;
   localSeq: number;
-  status: "pending" | "synced";
+  status: StoredEventStatus;
   event: AnyEvent;
+  failure?: EventFailure;
+}
+
+/**
+ * Sync bookkeeping for one game: the highest server sequence this device has
+ * acknowledged or imported, and the exponential backoff of a retryable
+ * failure. Stored apart from the game record so a background check can move
+ * the cursor without rewriting the game.
+ */
+export interface SyncMeta {
+  gameId: string;
+  lastServerSeq: number;
+  lastServerAt: string | null;
+  /** Consecutive retryable failures; 0 after a successful drain. */
+  attempts: number;
+  /** Epoch milliseconds of the next automatic attempt, or null. */
+  nextAttemptAt: number | null;
+  lastError: string | null;
 }

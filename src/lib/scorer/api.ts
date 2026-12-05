@@ -1,4 +1,5 @@
 import { parseAnyEvent } from "@olb/contract";
+import { rulesFor } from "@olb/contract/domain";
 import type { AnyEvent } from "./event";
 import type { Translate } from "@/lib/i18n/types";
 import {
@@ -151,6 +152,14 @@ export type ApiErrorCode =
   | "forbidden"
   | "notFound"
   | "conflict"
+  | "eventGame"
+  | "started"
+  | "terminal"
+  | "proposalChanged"
+  | "finalScore"
+  | "tooLarge"
+  | "rateLimited"
+  | "unavailable"
   | "server"
   | "request"
   | "timeout"
@@ -161,21 +170,44 @@ export type ApiErrorCode =
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
+  /** Raw API `message`, kept for the support export and 409 discrimination. */
+  readonly serverMessage?: string;
+  /** Parsed `Retry-After`, in milliseconds, when the server sent one. */
+  readonly retryAfterMs: number;
 
-  constructor(status: number, message: string, code: ApiErrorCode = "request") {
+  constructor(
+    status: number,
+    message: string,
+    code: ApiErrorCode = "request",
+    options: { serverMessage?: string; retryAfterMs?: number } = {},
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.serverMessage = options.serverMessage;
+    this.retryAfterMs = options.retryAfterMs ?? 0;
   }
 }
 
 /** Localized copy for an API failure; null when the value is not an ApiError. */
 export function apiErrorLabel(caught: unknown, t?: Translate): string | null {
   if (!(caught instanceof ApiError)) return null;
-  return localized(t, `scorer.api.error.${caught.code}`, caught.message, {
-    status: caught.status,
-  });
+  const seconds = Math.ceil(caught.retryAfterMs / 1000);
+  const key =
+    caught.code === "rateLimited" && seconds === 0
+      ? "scorer.api.error.rateLimitedLater"
+      : `scorer.api.error.${caught.code}`;
+  return localized(t, key, caught.message, { status: caught.status, seconds });
+}
+
+function retryAfterMs(response: Response): number {
+  const raw = response.headers.get("retry-after")?.trim();
+  if (!raw) return 0;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+  const date = Date.parse(raw);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
 /**
@@ -192,23 +224,99 @@ export function apiBase(): string {
   return "http://localhost:3001";
 }
 
-function messageForStatus(status: number): { message: string; code: ApiErrorCode } {
+/**
+ * Maps a status to a code and a Spanish default. The API detail matters for
+ * 409: the same status means a foreign event id, a game another device already
+ * started, a game in a terminal state or a proposal that changed under us.
+ */
+export function messageForStatus(
+  status: number,
+  detail = "",
+  retryAfterMs = 0,
+): { message: string; code: ApiErrorCode } {
+  const text = detail.toLowerCase();
+
   switch (status) {
     case 400:
       return { message: "Los datos del juego no son válidos.", code: "invalid" };
     case 401:
       return { message: "Tu sesión venció. Inicia sesión de nuevo.", code: "session" };
     case 403:
+      if (text.includes("legacy game has no organization")) {
+        return {
+          message:
+            "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
+          code: "legacy",
+        };
+      }
       return { message: "No tienes permiso para esta acción.", code: "forbidden" };
     case 404:
       return { message: "No encontramos ese juego.", code: "notFound" };
     case 409:
-      return { message: "Ese juego ya existe o ya tiene eventos.", code: "conflict" };
+      if (text.includes("belongs to another game")) {
+        return {
+          message:
+            "El identificador de esa jugada pertenece a otro juego. No se puede sincronizar aquí.",
+          code: "eventGame",
+        };
+      }
+      if (text.includes("game already started")) {
+        return {
+          message:
+            "Otro dispositivo ya inició este juego. Recupera el registro del servidor antes de anotar.",
+          code: "started",
+        };
+      }
+      if (
+        text.includes("already final") ||
+        text.includes("terminal") ||
+        text.includes("game is already")
+      ) {
+        return {
+          message: "El juego ya terminó en el servidor y no admite más jugadas.",
+          code: "terminal",
+        };
+      }
+      if (text.includes("proposal changed")) {
+        return {
+          message: "La propuesta cambió mientras se resolvía. Vuelve a intentarlo.",
+          code: "proposalChanged",
+        };
+      }
+      if (text.includes("finalscore does not match")) {
+        return {
+          message: "El marcador final no coincide con las jugadas registradas.",
+          code: "finalScore",
+        };
+      }
+      return {
+        message: "Ese juego ya existe o ya tiene eventos.",
+        code: "conflict",
+      };
+    case 413:
+      return {
+        message: "La jugada es demasiado grande para el servidor. Exporta el juego para soporte.",
+        code: "tooLarge",
+      };
+    case 429: {
+      const seconds = Math.ceil(retryAfterMs / 1000);
+      return {
+        message:
+          seconds > 0
+            ? `El servidor limitó las solicitudes. Inténtalo de nuevo en ${seconds} s.`
+            : "El servidor limitó las solicitudes. Inténtalo de nuevo más tarde.",
+        code: "rateLimited",
+      };
+    }
     case 500:
     case 502:
-    case 503:
     case 504:
       return { message: "El servidor tuvo un problema. Inténtalo de nuevo.", code: "server" };
+    case 503:
+      return {
+        message: "El servicio está temporalmente ocupado. Inténtalo de nuevo en unos instantes.",
+        code: "unavailable",
+      };
     default:
       return { message: `No pudimos completar la solicitud (${status}).`, code: "request" };
   }
@@ -273,10 +381,15 @@ async function requestJson<T>(
         403,
         "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
         "legacy",
+        { serverMessage: detail },
       );
     }
-    const failure = messageForStatus(response.status);
-    throw new ApiError(response.status, failure.message, failure.code);
+    const retry = retryAfterMs(response);
+    const failure = messageForStatus(response.status, detail, retry);
+    throw new ApiError(response.status, failure.message, failure.code, {
+      ...(detail ? { serverMessage: detail } : {}),
+      retryAfterMs: retry,
+    });
   }
 
   return { data: (await response.json()) as T, response };
@@ -458,8 +571,16 @@ export function resolveProposal(
   );
 }
 
-/** A remote game as the local store keeps it, with empty lineups. */
-export function toLocalGame(game: ApiGame): LocalGame {
+/**
+ * A remote game as the local store keeps it, with empty lineups. Rules come
+ * from the log's last `game.start` when the caller has it; an empty log falls
+ * back to the domain defaults. A legacy game with events must not silently
+ * score under `DEFAULT_RULES`.
+ */
+export function toLocalGame(
+  game: ApiGame,
+  events: readonly AnyEvent[] = [],
+): LocalGame {
   return {
     id: game.id,
     homeTeam: game.homeTeam,
@@ -468,7 +589,7 @@ export function toLocalGame(game: ApiGame): LocalGame {
     venue: game.venue,
     createdAt: game.createdAt,
     lineups: { home: null, away: null },
-    rules: structuredClone(DEFAULT_RULES),
+    rules: normalizeRules(events.length > 0 ? rulesFor(events) : DEFAULT_RULES),
   };
 }
 

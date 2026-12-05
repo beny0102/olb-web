@@ -84,12 +84,21 @@ function assertGame(value: unknown): asserts value is LocalGame {
   assertLineup(value.lineups.away);
 }
 
+const STORED_STATUSES = new Set([
+  "pending",
+  "synced",
+  "failed",
+  "local",
+  "discarded",
+]);
+
 function assertStoredEvent(value: unknown, gameId: string): asserts value is StoredEvent {
   if (
     !isRecord(value) ||
     !isRecord(value.event) ||
     value.event.gameId !== gameId ||
-    (value.status !== "pending" && value.status !== "synced") ||
+    typeof value.status !== "string" ||
+    !STORED_STATUSES.has(value.status) ||
     typeof value.localSeq !== "number" ||
     !Number.isFinite(value.localSeq)
   ) {
@@ -137,6 +146,23 @@ export function readLocalBundle(value: unknown): LocalBundle {
     format: LOCAL_BUNDLE_FORMAT,
     exportedAt: value.exportedAt,
     games,
+  };
+}
+
+/**
+ * One game and its full log for support. Unlike a restore archive this also
+ * carries the failure metadata, and never mutates the local store.
+ */
+export async function exportGameForSupport(
+  gameId: string,
+  store: GameStore = localStore(),
+): Promise<LocalBundle | null> {
+  const game = await store.getGame(gameId);
+  if (!game) return null;
+  return {
+    format: LOCAL_BUNDLE_FORMAT,
+    exportedAt: new Date().toISOString(),
+    games: [{ game, events: await store.listEvents(gameId) }],
   };
 }
 
@@ -192,8 +218,17 @@ export async function importLocalBundle(
         skipped += 1;
         continue;
       }
+      if (stored.status === "local" || stored.status === "discarded") {
+        // Local-only amendments and discarded rejections never leave this
+        // device; re-importing them would corrupt the fold or upload a
+        // reference the server cannot resolve.
+        skipped += 1;
+        known.add(stored.event.id);
+        continue;
+      }
       // `appendEvent` assigns the next local sequence and pending status, so a
-      // log from another device never collides with this one.
+      // log from another device never collides with this one. A `failed`
+      // export becomes pending again: the support import is an explicit retry.
       await store.appendEvent(entry.game.id, stored.event);
       known.add(stored.event.id);
       events += 1;
