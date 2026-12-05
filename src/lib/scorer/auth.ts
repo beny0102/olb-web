@@ -38,15 +38,28 @@ export interface Membership {
   createdAt: string;
 }
 
+/** An organisation the API says this account may score for. */
+export interface ScoringOrganization {
+  id: string;
+  name: string;
+}
+
 export interface AuthSession {
   token: string;
   user: AuthUser;
   memberships: Membership[];
+  scoringOrganizations?: ScoringOrganization[];
 }
 
 export interface AuthMe {
   user: AuthUser;
   memberships: Membership[];
+  /**
+   * Additive field: an account can score for an organisation through a
+   * competition or team membership without a direct organisation membership.
+   * Older APIs omit it and the scorer falls back to direct memberships.
+   */
+  scoringOrganizations?: ScoringOrganization[];
 }
 
 function storage(): Storage | null {
