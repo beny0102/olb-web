@@ -3,7 +3,6 @@ import { demoEvents } from "@/lib/demo";
 import {
   deriveLinescore,
   gameHeadline,
-  gameStatus,
   orderGames,
   selectFeatured,
   teamAbbr,
