@@ -98,11 +98,16 @@ curl -s -X POST http://localhost:3001/games \
 
 | Variable | Used by | Default | Purpose |
 | --- | --- | --- | --- |
-| `API_URL` | server components | `http://localhost:3001` | API base URL inside the network |
-| `NEXT_PUBLIC_API_URL` | browser requests | `http://localhost:3001` | Public API base URL |
+| `API_URL` | server components, proxy CSP | `http://localhost:3001` | API base URL inside the network |
+| `NEXT_PUBLIC_API_URL` | browser requests, proxy CSP | `http://localhost:3001` | Public API origin, inlined at build time; required when the app is served over HTTPS |
+| `NEXT_PUBLIC_VIEWER_URL` | scorer links | empty | Public viewer origin; empty keeps links on the scorer origin |
+| `NEXT_PUBLIC_TIME_ZONE` | server-rendered dates | `America/Mexico_City` | IANA time zone that keeps SSR and hydration text equal |
 
-In Docker, `API_URL` points at the service name; `NEXT_PUBLIC_API_URL` must be
-reachable from the browser.
+`NEXT_PUBLIC_*` values are inlined at build time. In Docker, `API_URL` points at
+the service name and `NEXT_PUBLIC_API_URL` must be reachable from the browser.
+Without `NEXT_PUBLIC_API_URL`, the scorer only falls back to
+`http://<current-host>:3001` on an HTTP page; an HTTPS page stops with a
+configuration error instead of issuing a mixed-content request.
 
 ## Data flow
 
