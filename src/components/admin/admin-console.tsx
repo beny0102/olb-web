@@ -53,14 +53,12 @@ import {
   me,
   updateGame,
 } from "@/lib/admin-api";
-import {
-  CompetitionCatalog,
-  PlayerCatalog,
-  RosterCatalog,
-  SeasonCatalog,
-  TeamCatalog,
-  TeamSeasonCatalog,
-} from "@/components/admin/catalog-lists";
+import { CompetitionCatalog } from "@/components/admin/competitions/competition-catalog";
+import { PlayerCatalog } from "@/components/admin/players/player-catalog";
+import { RosterCatalog } from "@/components/admin/rosters/roster-catalog";
+import { SeasonCatalog } from "@/components/admin/seasons/season-catalog";
+import { TeamCatalog } from "@/components/admin/teams/team-catalog";
+import { TeamSeasonCatalog } from "@/components/admin/team-seasons/team-season-catalog";
 import { OnboardingChecklist } from "@/components/admin/onboarding-checklist";
 import { RedactionPanel } from "@/components/admin/redaction-panel";
 import { TransferPanel } from "@/components/admin/transfer-panel";
