@@ -3,8 +3,22 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   test: {
-    include: ["test/**/*.test.ts"],
     environment: "node",
+    include: ["test/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.d.ts", "src/**/types.ts"],
+      // Set just below the measured baseline so new code cannot silently
+      // reduce coverage; raise these as the suite grows.
+      thresholds: {
+        lines: 29,
+        statements: 29,
+        functions: 29,
+        branches: 27,
+      },
+    },
   },
   resolve: {
     alias: {
