@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { passwordPolicyErrorMessage } from "@/lib/password-policy";
 import {
   ADMIN_TOKEN_KEY,
   type AdminIdentity,
@@ -127,9 +128,11 @@ function errorText(
   t: Translate,
   action: UserAdminAction = "read",
 ): string {
-  return error instanceof AdminApiError
-    ? adminUsersErrorMessage(error.status, action, t)
-    : t("admin.error.unexpected");
+  if (!(error instanceof AdminApiError)) return t("admin.error.unexpected");
+  return (
+    passwordPolicyErrorMessage(error.detail, t) ??
+    adminUsersErrorMessage(error.status, action, t)
+  );
 }
 
 function Field({

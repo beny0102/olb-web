@@ -1,6 +1,10 @@
 import type { Translate } from "./i18n/types";
 import { adminErrorMessage } from "./admin";
 import { AdminApiError, adminApiBase } from "./admin-api";
+import {
+  PASSWORD_MIN_LENGTH,
+  passwordPolicyErrorMessage,
+} from "./password-policy";
 
 /**
  * Browser-only client for the first-run setup routes.
@@ -10,7 +14,7 @@ const TIMEOUT_MS = 8000;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const SETUP_PASSWORD_MIN_LENGTH = 10;
+export const SETUP_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
 export interface SetupStatus {
   required: boolean;
@@ -41,6 +45,14 @@ function readJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+function apiMessage(payload: unknown): string | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const message = (payload as { message?: unknown }).message;
+  if (typeof message === "string") return message;
+  if (Array.isArray(message) && typeof message[0] === "string") return message[0];
+  return null;
 }
 
 function localized(
@@ -90,7 +102,13 @@ async function request<T>(
 
   const payload = readJson(await response.text());
   if (!response.ok) {
-    throw new AdminApiError(response.status, setupErrorMessage(response.status, t));
+    const detail = apiMessage(payload);
+    throw new AdminApiError(
+      response.status,
+      passwordPolicyErrorMessage(detail, t) ?? setupErrorMessage(response.status, t),
+      detail,
+      payload,
+    );
   }
   return payload as T;
 }

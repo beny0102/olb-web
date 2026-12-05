@@ -15,8 +15,8 @@ const VALID: SetupFormValues = {
   organizationSlug: "liga-metropolitana",
   adminName: "Ana Pérez",
   adminEmail: "ana@liga.olb",
-  adminPassword: "0123456789",
-  confirmPassword: "0123456789",
+  adminPassword: "012345678901",
+  confirmPassword: "012345678901",
 };
 
 function form(overrides: Partial<SetupFormValues> = {}): SetupFormValues {
@@ -86,7 +86,7 @@ describe("validateSetupForm", () => {
     expect(errors.organizationSlug).toContain("obligatorio");
     expect(errors.adminName).toContain("obligatorio");
     expect(errors.adminEmail).toContain("obligatorio");
-    expect(errors.adminPassword).toContain("10");
+    expect(errors.adminPassword).toContain(String(SETUP_PASSWORD_MIN_LENGTH));
   });
 
   it("rejects slugs that are not lowercase kebab-case", () => {
@@ -104,11 +104,11 @@ describe("validateSetupForm", () => {
 
   it(`requires at least ${SETUP_PASSWORD_MIN_LENGTH} password characters`, () => {
     expect(
-      validateSetupForm(form({ adminPassword: "123456789", confirmPassword: "123456789" }))
+      validateSetupForm(form({ adminPassword: "12345678901", confirmPassword: "12345678901" }))
         .adminPassword,
     ).toBeTruthy();
     expect(
-      validateSetupForm(form({ adminPassword: "1234567890", confirmPassword: "1234567890" }))
+      validateSetupForm(form({ adminPassword: "123456789012", confirmPassword: "123456789012" }))
         .adminPassword,
     ).toBeUndefined();
   });
@@ -174,7 +174,7 @@ describe("submitSetup", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       token: "secreto",
       organization: { name: "Liga", slug: "liga" },
-      admin: { name: "Ana", email: "ana@liga.olb", password: "0123456789" },
+      admin: { name: "Ana", email: "ana@liga.olb", password: "012345678901" },
     });
   });
 
@@ -187,6 +187,17 @@ describe("submitSetup", () => {
       });
       vi.unstubAllGlobals();
     }
+  });
+
+  it("maps the API password policy message instead of the generic 400", async () => {
+    stubFetch(async () =>
+      jsonResponse({ message: "password is too common" }, 400),
+    );
+    await expect(submitSetup(VALID)).rejects.toMatchObject({
+      status: 400,
+      detail: "password is too common",
+      message: expect.stringContaining("demasiado común"),
+    });
   });
 
   it("rejects with status 0 when the API cannot be reached", async () => {

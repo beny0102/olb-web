@@ -92,7 +92,7 @@ describe("user payloads", () => {
 });
 
 describe("user validation", () => {
-  it("requires name, email and a password of at least ten characters", () => {
+  it("requires name, email and the API minimum password length", () => {
     const errors = validateUserForm({ name: " ", email: "nope", password: "short" });
     expect(errors.name).toBeDefined();
     expect(errors.email).toBeDefined();
@@ -101,16 +101,18 @@ describe("user validation", () => {
 
   it("accepts a complete form and the API's basic email shape", () => {
     expect(
-      validateUserForm({ name: "Ana", email: "ana@liga.olb", password: "abcdefghij" }),
+      validateUserForm({ name: "Ana", email: "ana@liga.olb", password: "abcdefghijkl" }),
     ).toEqual({});
     expect(
-      validateUserForm({ name: "Ana", email: "ana@liga", password: "abcdefghij" }),
+      validateUserForm({ name: "Ana", email: "ana@liga", password: "abcdefghijkl" }),
     ).toEqual({});
   });
 
   it("checks password length on its own", () => {
-    expect(validatePassword("123456789")).toContain("10");
-    expect(validatePassword("1234567890")).toBeNull();
+    expect(validatePassword("12345678901")).toContain(
+      String(USER_PASSWORD_MIN_LENGTH),
+    );
+    expect(validatePassword("123456789012")).toBeNull();
   });
 
   it("requires a user, scope and role for a membership", () => {

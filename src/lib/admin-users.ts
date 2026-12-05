@@ -7,6 +7,7 @@ import {
   type AdminUser,
 } from "./admin";
 import { createTranslator, type Translate } from "./i18n";
+import { PASSWORD_MIN_LENGTH } from "./password-policy";
 import type { LeagueTeamSeason } from "./types";
 
 const es = createTranslator("es");
@@ -19,7 +20,7 @@ const BASE = adminApiBase().replace(/\/$/, "");
 const TIMEOUT_MS = 8000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
-export const USER_PASSWORD_MIN_LENGTH = 10;
+export const USER_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
 export type UserAdminAction =
   | "read"

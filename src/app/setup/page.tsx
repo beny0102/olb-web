@@ -504,7 +504,7 @@ export default function SetupPage() {
                       name="adminPassword"
                       type="password"
                       autoComplete="new-password"
-                      minLength={10}
+                      minLength={SETUP_PASSWORD_MIN_LENGTH}
                       required
                       aria-invalid={errors.adminPassword ? true : undefined}
                       aria-describedby={
@@ -529,7 +529,7 @@ export default function SetupPage() {
                       name="confirmPassword"
                       type="password"
                       autoComplete="new-password"
-                      minLength={10}
+                      minLength={SETUP_PASSWORD_MIN_LENGTH}
                       required
                       aria-invalid={errors.confirmPassword ? true : undefined}
                       aria-describedby={
