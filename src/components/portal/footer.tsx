@@ -13,7 +13,7 @@ export async function PortalFooter() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div>
             <div className="font-display text-headline-sm uppercase text-ink">
-              Liga Metropolitana
+              {t("common.leagueName")}
             </div>
             <p className="mt-2 max-w-xs font-body text-body-sm text-ink-muted">
               {t("portal.footer.aboutLead")}{" "}

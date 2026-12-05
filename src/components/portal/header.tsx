@@ -99,7 +99,7 @@ export async function PortalHeader({
             </span>
             <span className="min-w-0">
               <span className="block truncate font-display text-headline-sm uppercase text-ink">
-                Liga Metropolitana
+                {t("common.leagueName")}
               </span>
               <span className="mt-1 block truncate font-label-caps text-label-caps uppercase text-ink-muted">
                 {t("portal.header.tagline")}
