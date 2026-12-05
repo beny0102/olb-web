@@ -37,6 +37,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.player.noName": "Sin nombre",
   "scorer.player.numbered": "Jugador {number}",
 
+  "scorer.error.kicker": "Error de la aplicación",
+  "scorer.error.title": "No pudimos mostrar esta pantalla.",
+  "scorer.error.body":
+    "El error quedó registrado en la consola de este dispositivo. Vuelve a intentar o regresa al anotador.",
   "scorer.api.error.invalid": "Los datos del juego no son válidos.",
   "scorer.api.error.session": "Tu sesión venció. Inicia sesión de nuevo.",
   "scorer.api.error.forbidden": "No tienes permiso para esta acción.",
@@ -346,6 +350,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.lineup.error.missingName": "Cada jugador necesita un nombre.",
   "scorer.lineup.error.slotRange": "Los turnos al bate deben ser números enteros del 1 al 12.",
   "scorer.lineup.error.duplicateSlots": "Hay turnos al bate repetidos.",
+  "scorer.lineup.error.duplicatePosition":
+    "Hay {count} jugadores en la posición {position}. Cada posición defensiva y el bateador designado admiten un solo jugador.",
   "scorer.lineup.error.dhNotAllowed":
     "El bateador designado no está permitido con las reglas actuales.",
   "scorer.lineup.error.missingPitcher": "Falta el pitcher de la alineación.",
@@ -597,12 +603,6 @@ export const scorerEs: MessageCatalog = {
   "scorer.sw.updateNow": "Actualizar",
   "scorer.sw.updating": "Actualizando…",
 
-  "scorer.localStore.scanning": "Revisando partidos locales…",
-  "scorer.localStore.empty": "Sin partidos locales en este dispositivo.",
-  "scorer.localStore.count.one": "{count} partido local ({source}).",
-  "scorer.localStore.count.other": "{count} partidos locales ({source}).",
-  "scorer.localStore.available": "disponible",
-  "scorer.localStore.unavailable": "no disponible",
 
   "scorer.setupWizard.title": "Configuración inicial",
   "scorer.setupWizard.intro":
@@ -725,6 +725,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.player.noName": "Unnamed",
   "scorer.player.numbered": "Player {number}",
 
+  "scorer.error.kicker": "Application error",
+  "scorer.error.title": "We could not show this screen.",
+  "scorer.error.body":
+    "The error was logged in this device's console. Try again or return to the scorer.",
   "scorer.api.error.invalid": "The game data is not valid.",
   "scorer.api.error.session": "Your session expired. Sign in again.",
   "scorer.api.error.forbidden": "You do not have permission for this action.",
@@ -1029,6 +1033,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.lineup.error.missingName": "Every player needs a name.",
   "scorer.lineup.error.slotRange": "Batting slots must be whole numbers from 1 to 12.",
   "scorer.lineup.error.duplicateSlots": "There are duplicate batting slots.",
+  "scorer.lineup.error.duplicatePosition":
+    "There are {count} players at position {position}. Each defensive position and the designated hitter allow only one player.",
   "scorer.lineup.error.dhNotAllowed": "The designated hitter is not allowed under the current rules.",
   "scorer.lineup.error.missingPitcher": "The lineup is missing its pitcher.",
   "scorer.lineup.error.pitcherOrDh":
@@ -1276,12 +1282,6 @@ export const scorerEn: MessageCatalog = {
   "scorer.sw.updateNow": "Update",
   "scorer.sw.updating": "Updating…",
 
-  "scorer.localStore.scanning": "Checking local games…",
-  "scorer.localStore.empty": "No local games on this device.",
-  "scorer.localStore.count.one": "{count} local game ({source}).",
-  "scorer.localStore.count.other": "{count} local games ({source}).",
-  "scorer.localStore.available": "available",
-  "scorer.localStore.unavailable": "unavailable",
 
   "scorer.setupWizard.title": "Initial setup",
   "scorer.setupWizard.intro":

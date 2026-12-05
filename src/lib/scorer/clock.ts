@@ -33,8 +33,17 @@ function clampOne(
 ): string {
   const ceiling = (newestServer ?? now) + MAX_FUTURE_SKEW_MS;
   const floor = lastOccurredAt === null ? -Infinity : lastOccurredAt + 1;
-  const candidate = Math.min(parseOr(occurredAt, now), ceiling);
-  return new Date(Math.max(candidate, floor)).toISOString();
+  const candidate = parseOr(occurredAt, now);
+
+  // A log can already sit past the skew ceiling (a phone was ahead or a sync
+  // restored future timestamps). Monotonic order still wins, but the clock may
+  // then advance at most 1 ms beyond the floor instead of accepting another
+  // arbitrary future timestamp.
+  if (floor > ceiling) {
+    return new Date(Math.min(Math.max(candidate, floor), floor + 1)).toISOString();
+  }
+
+  return new Date(Math.max(Math.min(candidate, ceiling), floor)).toISOString();
 }
 
 /**

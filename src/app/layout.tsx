@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, Hanken_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { I18nProvider } from "@/components/i18n-provider";
 import { getI18n } from "@/lib/i18n/server";
 import { LOCALE_TAG } from "@/lib/i18n/config";
@@ -8,16 +8,22 @@ import "@/theme/leagues/metropolitana.css";
 import "@/theme/teams.css";
 import "./globals.css";
 
-const barlow = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const barlow = localFont({
+  src: [
+    { path: "./fonts/barlow-condensed-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/barlow-condensed-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/barlow-condensed-800.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-barlow",
   display: "swap",
 });
 
-const hanken = Hanken_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const hanken = localFont({
+  src: [
+    { path: "./fonts/hanken-grotesk-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/hanken-grotesk-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/hanken-grotesk-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-hanken",
   display: "swap",
 });

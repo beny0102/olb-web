@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/i18n-provider";
+import { nextBatterPosition } from "@/lib/scorer/lineup";
 import { fieldingPosition } from "@/lib/scorer/roster";
 import { uuid7 } from "@/lib/scorer/uuid7";
 import type { FieldingPosition, Lineup, Player, RosterPlayer } from "@/lib/scorer/types";
@@ -54,7 +55,7 @@ export function LineupEditor({
         {
           id: uuid7(),
           name: "",
-          position: "DH",
+          position: nextBatterPosition(lineup.players),
           battingSlot: lineup.players.length + 1,
         },
       ],

@@ -221,7 +221,7 @@ export default async function TeamPage({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="bg-accent px-2 py-1 font-label-caps text-label-caps uppercase text-band-ink">
                     {t("portal.teams.clubCompetition", {
-                      competition: recordInfo?.group.competitionName || "Liga Metropolitana",
+                      competition: recordInfo?.group.competitionName || t("common.leagueName"),
                     })}
                   </span>
                   {live ? (

@@ -170,8 +170,10 @@ export type ApiErrorCode =
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
-  /** Raw API `message`, kept for the support export and 409 discrimination. */
+  /** Raw API `message`, kept for the support export and message fallback. */
   readonly serverMessage?: string;
+  /** Machine-readable API `code` when the response carried one. */
+  readonly serverCode?: string;
   /** Parsed `Retry-After`, in milliseconds, when the server sent one. */
   readonly retryAfterMs: number;
 
@@ -179,13 +181,14 @@ export class ApiError extends Error {
     status: number,
     message: string,
     code: ApiErrorCode = "request",
-    options: { serverMessage?: string; retryAfterMs?: number } = {},
+    options: { serverMessage?: string; serverCode?: string; retryAfterMs?: number } = {},
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.serverMessage = options.serverMessage;
+    this.serverCode = options.serverCode;
     this.retryAfterMs = options.retryAfterMs ?? 0;
   }
 }
@@ -225,100 +228,161 @@ export function apiBase(): string {
 }
 
 /**
- * Maps a status to a code and a Spanish default. The API detail matters for
- * 409: the same status means a foreign event id, a game another device already
- * started, a game in a terminal state or a proposal that changed under us.
+ * Stable machine-readable codes the API sends in `{ statusCode, message, code }`.
+ * They are the contract the scorer prefers; the English `message` substrings
+ * below only run when an older server omits `code`.
+ */
+const SERVER_CODE_MAP: Record<string, ApiErrorCode> = {
+  event_id_conflict: "eventGame",
+  game_already_started: "started",
+  game_terminal: "terminal",
+  game_identity_locked: "started",
+  game_has_events: "conflict",
+  proposal_changed: "proposalChanged",
+  game_finish_conflict: "finalScore",
+  game_end_score_mismatch: "finalScore",
+  // Alias kept for clients that saw the pre-release name.
+  final_score_mismatch: "finalScore",
+  legacy_game_unclaimed: "legacy",
+  amendment_target_invalid: "invalid",
+  amendment_target_other_game: "invalid",
+  inning_end_inconsistent: "invalid",
+  resume_not_suspended: "invalid",
+  bad_request: "invalid",
+  invalid_slug: "invalid",
+  invalid_request: "invalid",
+  unauthorized: "session",
+  forbidden: "forbidden",
+  not_found: "notFound",
+  game_not_found: "notFound",
+  conflict: "conflict",
+  import_conflict: "conflict",
+  unique_violation: "conflict",
+  in_use: "conflict",
+  organization_mismatch: "conflict",
+  payload_too_large: "tooLarge",
+  rate_limited: "rateLimited",
+  setup_unavailable: "unavailable",
+  service_unavailable: "unavailable",
+  internal_error: "server",
+};
+
+/** Spanish defaults used by `ApiError.message`; the UI localizes by code. */
+function defaultMessage(
+  code: ApiErrorCode,
+  status: number,
+  retryAfterMs: number,
+): string {
+  switch (code) {
+    case "invalid":
+      return "Los datos del juego no son válidos.";
+    case "session":
+      return "Tu sesión venció. Inicia sesión de nuevo.";
+    case "forbidden":
+      return "No tienes permiso para esta acción.";
+    case "notFound":
+      return "No encontramos ese juego.";
+    case "conflict":
+      return "Ese juego ya existe o ya tiene eventos.";
+    case "eventGame":
+      return "El identificador de esa jugada pertenece a otro juego. No se puede sincronizar aquí.";
+    case "started":
+      return "Otro dispositivo ya inició este juego. Recupera el registro del servidor antes de anotar.";
+    case "terminal":
+      return "El juego ya terminó en el servidor y no admite más jugadas.";
+    case "proposalChanged":
+      return "La propuesta cambió mientras se resolvía. Vuelve a intentarlo.";
+    case "finalScore":
+      return "El marcador final no coincide con las jugadas registradas.";
+    case "tooLarge":
+      return "La jugada es demasiado grande para el servidor. Exporta el juego para soporte.";
+    case "rateLimited": {
+      const seconds = Math.ceil(retryAfterMs / 1000);
+      return seconds > 0
+        ? `El servidor limitó las solicitudes. Inténtalo de nuevo en ${seconds} s.`
+        : "El servidor limitó las solicitudes. Inténtalo de nuevo más tarde.";
+    }
+    case "unavailable":
+      return "El servicio está temporalmente ocupado. Inténtalo de nuevo en unos instantes.";
+    case "server":
+      return "El servidor tuvo un problema. Inténtalo de nuevo.";
+    case "timeout":
+      return "El servidor tardó demasiado en responder. Inténtalo de nuevo.";
+    case "network":
+      return "No pudimos conectar con el servidor. Revisa tu conexión.";
+    case "credentials":
+      return "Correo o contraseña incorrectos.";
+    case "legacy":
+      return "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.";
+    default:
+      return `No pudimos completar la solicitud (${status}).`;
+  }
+}
+
+/** Legacy 409 discrimination, used only when the API sent no `code`. */
+function codeFromConflictDetail(detail: string): ApiErrorCode {
+  if (detail.includes("belongs to another game")) return "eventGame";
+  if (detail.includes("game already started")) return "started";
+  if (
+    detail.includes("already final") ||
+    detail.includes("terminal") ||
+    detail.includes("game is already")
+  ) {
+    return "terminal";
+  }
+  if (detail.includes("proposal changed")) return "proposalChanged";
+  if (detail.includes("finalscore does not match")) return "finalScore";
+  return "conflict";
+}
+
+/**
+ * Maps a server `code` (preferred) or an HTTP status to an `ApiErrorCode` and
+ * a Spanish default. The message matching is a compatibility fallback for an
+ * API that has not shipped `code` yet, never the primary contract.
  */
 export function messageForStatus(
   status: number,
   detail = "",
   retryAfterMs = 0,
+  code?: string,
 ): { message: string; code: ApiErrorCode } {
   const text = detail.toLowerCase();
+  const mapped = code ? SERVER_CODE_MAP[code] : undefined;
+  if (mapped) {
+    return { message: defaultMessage(mapped, status, retryAfterMs), code: mapped };
+  }
 
   switch (status) {
     case 400:
-      return { message: "Los datos del juego no son válidos.", code: "invalid" };
+      return { message: defaultMessage("invalid", status, retryAfterMs), code: "invalid" };
     case 401:
-      return { message: "Tu sesión venció. Inicia sesión de nuevo.", code: "session" };
+      return { message: defaultMessage("session", status, retryAfterMs), code: "session" };
     case 403:
       if (text.includes("legacy game has no organization")) {
-        return {
-          message:
-            "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
-          code: "legacy",
-        };
+        return { message: defaultMessage("legacy", status, retryAfterMs), code: "legacy" };
       }
-      return { message: "No tienes permiso para esta acción.", code: "forbidden" };
+      return { message: defaultMessage("forbidden", status, retryAfterMs), code: "forbidden" };
     case 404:
-      return { message: "No encontramos ese juego.", code: "notFound" };
-    case 409:
-      if (text.includes("belongs to another game")) {
-        return {
-          message:
-            "El identificador de esa jugada pertenece a otro juego. No se puede sincronizar aquí.",
-          code: "eventGame",
-        };
-      }
-      if (text.includes("game already started")) {
-        return {
-          message:
-            "Otro dispositivo ya inició este juego. Recupera el registro del servidor antes de anotar.",
-          code: "started",
-        };
-      }
-      if (
-        text.includes("already final") ||
-        text.includes("terminal") ||
-        text.includes("game is already")
-      ) {
-        return {
-          message: "El juego ya terminó en el servidor y no admite más jugadas.",
-          code: "terminal",
-        };
-      }
-      if (text.includes("proposal changed")) {
-        return {
-          message: "La propuesta cambió mientras se resolvía. Vuelve a intentarlo.",
-          code: "proposalChanged",
-        };
-      }
-      if (text.includes("finalscore does not match")) {
-        return {
-          message: "El marcador final no coincide con las jugadas registradas.",
-          code: "finalScore",
-        };
-      }
-      return {
-        message: "Ese juego ya existe o ya tiene eventos.",
-        code: "conflict",
-      };
-    case 413:
-      return {
-        message: "La jugada es demasiado grande para el servidor. Exporta el juego para soporte.",
-        code: "tooLarge",
-      };
-    case 429: {
-      const seconds = Math.ceil(retryAfterMs / 1000);
-      return {
-        message:
-          seconds > 0
-            ? `El servidor limitó las solicitudes. Inténtalo de nuevo en ${seconds} s.`
-            : "El servidor limitó las solicitudes. Inténtalo de nuevo más tarde.",
-        code: "rateLimited",
-      };
+      return { message: defaultMessage("notFound", status, retryAfterMs), code: "notFound" };
+    case 409: {
+      const conflict = codeFromConflictDetail(text);
+      return { message: defaultMessage(conflict, status, retryAfterMs), code: conflict };
     }
+    case 413:
+      return { message: defaultMessage("tooLarge", status, retryAfterMs), code: "tooLarge" };
+    case 429:
+      return { message: defaultMessage("rateLimited", status, retryAfterMs), code: "rateLimited" };
     case 500:
     case 502:
     case 504:
-      return { message: "El servidor tuvo un problema. Inténtalo de nuevo.", code: "server" };
+      return { message: defaultMessage("server", status, retryAfterMs), code: "server" };
     case 503:
       return {
-        message: "El servicio está temporalmente ocupado. Inténtalo de nuevo en unos instantes.",
+        message: defaultMessage("unavailable", status, retryAfterMs),
         code: "unavailable",
       };
     default:
-      return { message: `No pudimos completar la solicitud (${status}).`, code: "request" };
+      return { message: defaultMessage("request", status, retryAfterMs), code: "request" };
   }
 }
 
@@ -330,18 +394,23 @@ function notifyAuthExpired(): void {
   }
 }
 
-async function failureDetail(response: Response): Promise<string> {
+async function failureDetail(
+  response: Response,
+): Promise<{ message: string; code?: string }> {
   try {
     const text = await response.text();
-    if (!text) return "";
+    if (!text) return { message: "" };
     try {
-      const payload = JSON.parse(text) as { message?: unknown };
-      return typeof payload.message === "string" ? payload.message : "";
+      const payload = JSON.parse(text) as { message?: unknown; code?: unknown };
+      return {
+        message: typeof payload.message === "string" ? payload.message : "",
+        ...(typeof payload.code === "string" ? { code: payload.code } : {}),
+      };
     } catch {
-      return text;
+      return { message: text };
     }
   } catch {
-    return "";
+    return { message: "" };
   }
 }
 
@@ -365,29 +434,19 @@ async function requestJson<T>(
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new ApiError(0, "El servidor tardó demasiado en responder.", "timeout");
+      throw new ApiError(0, defaultMessage("timeout", 0, 0), "timeout");
     }
-    throw new ApiError(0, "No pudimos conectar con el servidor. Revisa tu conexión.", "network");
+    throw new ApiError(0, defaultMessage("network", 0, 0), "network");
   }
 
   if (!response.ok) {
     if (response.status === 401) notifyAuthExpired();
     const detail = await failureDetail(response);
-    if (
-      response.status === 403 &&
-      detail.toLowerCase().includes("legacy game has no organization")
-    ) {
-      throw new ApiError(
-        403,
-        "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
-        "legacy",
-        { serverMessage: detail },
-      );
-    }
     const retry = retryAfterMs(response);
-    const failure = messageForStatus(response.status, detail, retry);
+    const failure = messageForStatus(response.status, detail.message, retry, detail.code);
     throw new ApiError(response.status, failure.message, failure.code, {
-      ...(detail ? { serverMessage: detail } : {}),
+      ...(detail.message ? { serverMessage: detail.message } : {}),
+      ...(detail.code ? { serverCode: detail.code } : {}),
       retryAfterMs: retry,
     });
   }
@@ -413,7 +472,7 @@ export async function login(input: LoginInput): Promise<AuthSession> {
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      throw new ApiError(401, "Correo o contraseña incorrectos.", "credentials");
+      throw new ApiError(401, defaultMessage("credentials", 401, 0), "credentials");
     }
     throw error;
   }
@@ -527,7 +586,10 @@ export async function appendEvent(
   gameId: string,
   event: AnyEvent,
 ): Promise<AnyEvent> {
-  const { seq: _seq, recordedAt: _recordedAt, contract: _contract, ...body } = event;
+  const body: Record<string, unknown> = { ...event };
+  delete body.seq;
+  delete body.recordedAt;
+  delete body.contract;
   const data = await fetchJson<unknown>(`/games/${encodeURIComponent(gameId)}/events`, {
     method: "POST",
     body: JSON.stringify(body),

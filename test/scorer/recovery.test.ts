@@ -17,7 +17,7 @@ import {
 import { rosterToLineup } from "../../src/lib/scorer/roster";
 import { DEFAULT_RULES } from "../../src/lib/scorer/rules";
 import { uuid7 } from "../../src/lib/scorer/uuid7";
-import type { LocalGame, RosterPlayer, TeamSide } from "../../src/lib/scorer/types";
+import type { LocalGame, RosterPlayer } from "../../src/lib/scorer/types";
 
 vi.mock("../../src/lib/scorer/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/lib/scorer/api")>();

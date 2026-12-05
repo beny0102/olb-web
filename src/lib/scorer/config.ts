@@ -4,3 +4,10 @@
  * `NEXT_PUBLIC_VIEWER_URL` when the viewer runs on another host.
  */
 export const VIEWER_URL = (process.env.NEXT_PUBLIC_VIEWER_URL ?? "").replace(/\/$/, "");
+
+/**
+ * Dispatched on `window` after a terminal event is discarded. Discarding
+ * removes the reason the outbox was paused, so the sync pill resumes the
+ * remaining pending events instead of waiting for a manual sync.
+ */
+export const SYNC_RESUME_EVENT = "olb-sync-resume";

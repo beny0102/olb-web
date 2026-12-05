@@ -2,6 +2,7 @@ import type { MessageCatalog } from "../types";
 
 export const commonEs: MessageCatalog = {
   "common.appName": "Open League Baseball",
+  "common.leagueName": "Liga Metropolitana",
   "common.language": "Idioma",
   "common.switchLanguage": "Cambiar idioma",
   "common.spanish": "Español",
@@ -80,6 +81,7 @@ export const commonEs: MessageCatalog = {
 
 export const commonEn: MessageCatalog = {
   "common.appName": "Open League Baseball",
+  "common.leagueName": "Liga Metropolitana",
   "common.language": "Language",
   "common.switchLanguage": "Change language",
   "common.spanish": "Español",

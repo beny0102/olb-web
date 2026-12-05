@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { callLabel } from "@/lib/format";
 import { buildPitch } from "@/lib/pitch-track";
@@ -29,10 +29,6 @@ export function PitchViewer({ pitch }: { pitch: PitchEvent | null }) {
   const { t } = useI18n();
   const [replay, setReplay] = useState(0);
   const track = useMemo(() => (pitch ? buildPitch(pitch.payload.call) : null), [pitch]);
-
-  useEffect(() => {
-    if (pitch) setReplay((value) => value + 1);
-  }, [pitch?.id]);
 
   if (!pitch || !track) {
     return (
@@ -69,7 +65,7 @@ export function PitchViewer({ pitch }: { pitch: PitchEvent | null }) {
       </header>
 
       <div className="relative aspect-[4/3] bg-band">
-        <PitchScene samples={track.samples} replayKey={replay} />
+        <PitchScene key={`${pitch.id}-${replay}`} samples={track.samples} replayKey={replay} />
 
         <div className="pointer-events-none absolute left-4 top-4">
           <p className="score-num font-display text-headline-md text-band-ink">

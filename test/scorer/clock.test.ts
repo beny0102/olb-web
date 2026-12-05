@@ -76,7 +76,33 @@ describe("clampOccurredAt", () => {
 
     expect(batch.map((event) => Date.parse(event.occurredAt))).toEqual([
       serverTime + MAX_FUTURE_SKEW_MS,
-      serverTime + MAX_FUTURE_SKEW_MS + 1,
+      serverTime + MAX_FUTURE_SKEW_MS + 2,
     ]);
+  });
+
+  it("keeps order and caps the step when the log is already past the ceiling", () => {
+    const lastOccurredAt = serverTime + MAX_FUTURE_SKEW_MS + 60_000;
+    const entry = storedAt(0, new Date(lastOccurredAt).toISOString(), "synced");
+    const events = [
+      {
+        ...entry,
+        event: { ...entry.event, recordedAt: new Date(serverTime).toISOString() },
+      },
+    ];
+    const floor = lastOccurredAt + 1;
+    const clamped = clampOccurredAt(
+      events,
+      eventAt(1, "2030-01-01T00:00:00.000Z"),
+      serverTime,
+    );
+
+    expect(Date.parse(clamped.occurredAt)).toBe(floor + 1);
+
+    const backwards = clampOccurredAt(
+      events,
+      eventAt(2, "2020-01-01T00:00:00.000Z"),
+      serverTime,
+    );
+    expect(Date.parse(backwards.occurredAt)).toBe(floor);
   });
 });

@@ -1,25 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n-provider";
 
 interface VerifierLinkProps {
   gameId: string;
 }
 
+const subscribeOrigin = () => () => {};
+const originSnapshot = () => window.location.origin;
+const originServerSnapshot = () => null;
+
 /**
- * The absolute link a spotter opens on a second device. The origin is read in
- * an effect so server and client render the same placeholder first.
+ * The absolute link a spotter opens on a second device. The origin is read
+ * after hydration, so server and client render the same placeholder first.
  */
 export function VerifierLink({ gameId }: VerifierLinkProps) {
   const { t } = useI18n();
-  const [url, setUrl] = useState<string | null>(null);
+  const origin = useSyncExternalStore(subscribeOrigin, originSnapshot, originServerSnapshot);
+  const path = `/score/${encodeURIComponent(gameId)}/verify`;
+  const url = origin ? `${origin}${path}` : null;
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
-
-  useEffect(() => {
-    setUrl(`${window.location.origin}/score/${encodeURIComponent(gameId)}/verify`);
-  }, [gameId]);
 
   useEffect(() => {
     return () => {

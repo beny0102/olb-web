@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { useAuth } from "@/components/scorer/auth-provider";
@@ -72,6 +73,7 @@ function leagueMeta(game: LeagueGame, localeTag: string): string | null {
 
 export default function Home() {
   const { locale, t } = useI18n();
+  const router = useRouter();
   const localeTag = LOCALE_TAG[locale];
   const { user, memberships, loading: authLoading } = useAuth();
 
@@ -88,7 +90,7 @@ export default function Home() {
   const [leagueSeason, setLeagueSeason] = useState<Season | null>(null);
   const [leagueError, setLeagueError] = useState<string | null>(null);
   const [leagueNotice, setLeagueNotice] = useState<string | null>(null);
-  const [loadingLeague, setLoadingLeague] = useState(false);
+  const [loadingLeague, setLoadingLeague] = useState(true);
 
   const [preparing, setPreparing] = useState<string | null>(null);
   const [transferNotice, setTransferNotice] = useState<string | null>(null);
@@ -105,8 +107,6 @@ export default function Home() {
   }, []);
 
   const loadLocal = useCallback(async () => {
-    setLoadingLocal(true);
-    setLocalError(null);
     try {
       const store = localStore();
       const games = await store.listGames();
@@ -129,8 +129,6 @@ export default function Home() {
   }, [t]);
 
   const loadRemote = useCallback(async () => {
-    setLoadingRemote(true);
-    setRemoteError(null);
     try {
       const games = await listGames();
       const rows = await Promise.all(
@@ -159,20 +157,6 @@ export default function Home() {
   }, [t]);
 
   const loadLeague = useCallback(async () => {
-    if (!user) {
-      setLeagueGames([]);
-      setLeagueTeams([]);
-      setLeagueSeason(null);
-      setLeagueError(null);
-      setLeagueNotice(null);
-      setLoadingLeague(false);
-      return;
-    }
-
-    setLoadingLeague(true);
-    setLeagueError(null);
-    setLeagueNotice(null);
-
     try {
       const seasons = await listSeasons();
       const season =
@@ -220,16 +204,41 @@ export default function Home() {
     } finally {
       if (mounted.current) setLoadingLeague(false);
     }
-  }, [memberships, t, user]);
+  }, [memberships, t]);
 
   useEffect(() => {
-    void loadLocal();
-    void loadRemote();
+    // Defer to a microtask so the effect only subscribes; the loaders update
+    // state from their async continuations.
+    void Promise.resolve().then(() => {
+      void loadLocal();
+      void loadRemote();
+    });
   }, [loadLocal, loadRemote]);
 
   useEffect(() => {
+    if (!user) return;
+    void Promise.resolve().then(loadLeague);
+  }, [loadLeague, user]);
+
+  function refreshLocal(): void {
+    setLoadingLocal(true);
+    setLocalError(null);
+    void loadLocal();
+  }
+
+  function refreshRemote(): void {
+    setLoadingRemote(true);
+    setRemoteError(null);
+    void loadRemote();
+  }
+
+  function refreshLeague(): void {
+    if (!user) return;
+    setLoadingLeague(true);
+    setLeagueError(null);
+    setLeagueNotice(null);
     void loadLeague();
-  }, [loadLeague]);
+  }
 
   async function exportGames(): Promise<void> {
     setTransferNotice(null);
@@ -322,7 +331,7 @@ export default function Home() {
         const events = log?.projection === "full" ? log.events : [];
         await store.putGame(toLocalGame(game, events));
       }
-      window.location.assign(`/score/${game.id}`);
+      router.push(`/score/${game.id}`);
     } catch {
       setRemoteError(t("scorer.home.prepareError"));
       setPreparing(null);
@@ -341,7 +350,7 @@ export default function Home() {
         ? { ...prepared, lineups: existing.lineups, rules: existing.rules }
         : prepared;
       await store.putGame(merged);
-      window.location.assign(`/score/${game.id}`);
+      router.push(`/score/${game.id}`);
     } catch (error) {
       setLeagueError(apiErrorLabel(error, t) ?? t("scorer.home.prepareError"));
       setPreparing(null);
@@ -394,7 +403,7 @@ export default function Home() {
               <p className="font-body text-body-md text-ink">{localError}</p>
               <button
                 type="button"
-                onClick={() => void loadLocal()}
+                onClick={refreshLocal}
                 className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
               >
                 {t("common.retry")}
@@ -482,7 +491,7 @@ export default function Home() {
           </div>
         </section>
 
-        <DeleteOfflineData onDeleted={() => void loadLocal()} />
+        <DeleteOfflineData onDeleted={refreshLocal} />
 
         {user ? (
           <section aria-labelledby="scheduled-league-heading">
@@ -518,7 +527,7 @@ export default function Home() {
                 <p className="font-body text-body-md text-ink">{leagueError}</p>
                 <button
                   type="button"
-                  onClick={() => void loadLeague()}
+                  onClick={refreshLeague}
                   className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
                 >
                   {t("common.retry")}
@@ -587,7 +596,7 @@ export default function Home() {
               </p>
               <button
                 type="button"
-                onClick={() => void loadRemote()}
+                onClick={refreshRemote}
                 className="mt-space-sm inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
               >
                 {t("common.retry")}

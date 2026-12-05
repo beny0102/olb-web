@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { SYNC_RESUME_EVENT } from "@/lib/scorer/config";
 import { localStore } from "@/lib/scorer/store";
 import { exportGameForSupport } from "@/lib/scorer/transfer";
 import type { StoredEvent } from "@/lib/scorer/types";
@@ -70,6 +71,7 @@ export function FailedEventsPanel({ gameId, onResolved }: FailedEventsPanelProps
       await refresh();
       window.dispatchEvent(new Event("olb-local-change"));
       window.dispatchEvent(new Event("olb-sync-complete"));
+      window.dispatchEvent(new Event(SYNC_RESUME_EVENT));
       onResolved?.();
     } catch {
       setMessage(t("scorer.failed.discardError"));

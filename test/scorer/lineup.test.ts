@@ -4,6 +4,7 @@ import {
   batterAt,
   battingOrder,
   fielderAt,
+  nextBatterPosition,
   validateLineup,
 } from "../../src/lib/scorer/lineup";
 
@@ -61,7 +62,7 @@ describe("batterAt", () => {
         players: [
           ...players.slice(0, 8),
           ...Array.from({ length: count - 8 }, (_, index) =>
-            player(`extra-${count}-${index + 9}`, index + 9, index === 0 ? "9" : "DH"),
+            player(`extra-${count}-${index + 9}`, index + 9, index === 0 ? "9" : "PH"),
           ),
         ],
         pitcherId: "p1",
@@ -122,5 +123,52 @@ describe("validateLineup", () => {
     expect(validateLineup({ ...lineup, pitcherId: "" })).toContain(
       "Falta el pitcher de la alineación.",
     );
+  });
+
+  it("rejects two players sharing a defensive position or the DH", () => {
+    const duplicated: Lineup = {
+      ...lineup,
+      players: [...players.slice(0, 8), player("dh1", 9, "DH"), player("dh2", 10, "DH")],
+    };
+    expect(validateLineup(duplicated)).toContain(
+      "Hay 2 jugadores en la posición DH. Cada posición defensiva y el bateador designado admiten un solo jugador.",
+    );
+
+    const twoShortstops: Lineup = {
+      ...lineup,
+      players: [...players.slice(0, 5), player("ss1", 6, "6"), player("ss2", 7, "6")],
+    };
+    expect(validateLineup(twoShortstops)).toContain(
+      "Hay 2 jugadores en la posición 6. Cada posición defensiva y el bateador designado admiten un solo jugador.",
+    );
+  });
+
+  it("allows repeated pinch hitters and pinch runners", () => {
+    const pinchHitters: Lineup = {
+      ...lineup,
+      players: [
+        ...players,
+        player("ph1", 10, "PH"),
+        player("ph2", 11, "PH"),
+        player("pr1", 12, "PR"),
+      ],
+    };
+    expect(validateLineup(pinchHitters)).toEqual([]);
+  });
+});
+
+describe("nextBatterPosition", () => {
+  it("uses the first unused defensive position", () => {
+    expect(nextBatterPosition(players.slice(0, 3))).toBe("4");
+  });
+
+  it("assigns the DH once all nine positions are taken", () => {
+    expect(nextBatterPosition(players)).toBe("DH");
+  });
+
+  it("never assigns a second DH", () => {
+    const withDh = [...players, player("dh", 10, "DH")];
+    expect(nextBatterPosition(withDh)).toBe("PH");
+    expect(nextBatterPosition([...withDh, player("ph", 11, "PH")])).toBe("PH");
   });
 });

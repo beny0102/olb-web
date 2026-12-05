@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import {
   SCORE_OFFLINE_SHELL_EVENT,
@@ -15,6 +15,18 @@ import {
  * The marker also covers the case where the worker message arrives before this
  * component mounts.
  */
+function subscribeOnline(onChange: () => void): () => void {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+const onlineSnapshot = () => navigator.onLine;
+const onlineServerSnapshot = () => true;
+
 async function consumeShellMarker(): Promise<boolean> {
   if (typeof caches === "undefined") return false;
 
@@ -32,7 +44,8 @@ async function consumeShellMarker(): Promise<boolean> {
 
 export function ScoreOfflineNotice() {
   const { t } = useI18n();
-  const [offline, setOffline] = useState(false);
+  const online = useSyncExternalStore(subscribeOnline, onlineSnapshot, onlineServerSnapshot);
+  const offline = !online;
   const [shellFallback, setShellFallback] = useState(false);
 
   useEffect(() => {
@@ -40,33 +53,25 @@ export function ScoreOfflineNotice() {
     let mounted = true;
 
     function goOnline() {
-      setOffline(false);
       setShellFallback(false);
-    }
-
-    function goOffline() {
-      setOffline(true);
     }
 
     function onWorkerMessage(event: MessageEvent) {
       if (event.data?.type === SCORE_OFFLINE_SHELL_EVENT) setShellFallback(true);
     }
 
-    setOffline(navigator.onLine === false);
+    window.addEventListener("online", goOnline);
+    worker?.addEventListener("message", onWorkerMessage);
+
     // `navigator.onLine` stays true when the network is unreachable, so the
     // marker is the reliable signal for an offline shell fallback.
     void consumeShellMarker().then((fellBack) => {
       if (mounted && fellBack) setShellFallback(true);
     });
 
-    window.addEventListener("online", goOnline);
-    window.addEventListener("offline", goOffline);
-    worker?.addEventListener("message", onWorkerMessage);
-
     return () => {
       mounted = false;
       window.removeEventListener("online", goOnline);
-      window.removeEventListener("offline", goOffline);
       worker?.removeEventListener("message", onWorkerMessage);
     };
   }, []);

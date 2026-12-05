@@ -16,7 +16,6 @@ import {
 } from "./league-api";
 import { CONTRACT_VERSION } from "@olb/contract";
 import { closedInnings, foldGame } from "@olb/contract/domain";
-import { APP_TIME_ZONE } from "./i18n/config";
 import type {
   AnyEvent,
   Event,
@@ -228,11 +227,9 @@ export function coverageLabel(entry: PortalGame, t?: Translate): string {
   return t?.("portal.common.fullRecord") ?? "Acta completa";
 }
 
-export const SUMMARY_NOTE = "Sin play-by-play (cobertura resumen)";
-
-/** Localized version of `SUMMARY_NOTE`; the constant stays for legacy callers. */
+/** Localized note for games that only carry a summary, not play-by-play. */
 export function summaryNote(t?: Translate): string {
-  return t?.("portal.summary.note") ?? SUMMARY_NOTE;
+  return t?.("portal.summary.note") ?? "Sin play-by-play (cobertura resumen)";
 }
 
 function byCreatedDesc(a: PortalGame, b: PortalGame): number {
@@ -288,13 +285,6 @@ export function selectFeatured(games: readonly PortalGame[]): PortalGame | null 
   return final ?? ordered[0] ?? null;
 }
 
-export function selectSlate(games: readonly PortalGame[], limit = 4): PortalGame[] {
-  const scheduled = games
-    .filter((entry) => gameStatus(entry) === "scheduled")
-    .sort(byCreatedDesc);
-  if (scheduled.length > 0) return scheduled.slice(0, limit);
-  return orderGames(games).slice(0, limit);
-}
 
 export function ledgerGames(games: readonly PortalGame[]): PortalGame[] {
   return orderGames(games);
@@ -407,14 +397,6 @@ export function lastClosedInning(events: readonly AnyEvent[]): number | null {
   return closedInnings(foldGame(events)).last?.inning ?? null;
 }
 
-export function formatTime(value: string | Date): string {
-  return new Intl.DateTimeFormat("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: APP_TIME_ZONE,
-  }).format(typeof value === "string" ? new Date(value) : value);
-}
 
 /** A standings band needs at least two clubs; otherwise it is omitted. */
 export function visibleStandings(standings: Standings | null): StandingsTeam[] {

@@ -141,6 +141,26 @@ describe("fetchJson", () => {
     });
   });
 
+  it("keeps the machine-readable code and prefers it over the message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchMock(() =>
+        response(
+          { statusCode: 409, message: "conflict occurred", code: "event_id_conflict" },
+          409,
+        ),
+      ),
+    );
+
+    await expect(fetchJson(`/games/${game.id}/events`, { method: "POST" })).rejects.toMatchObject({
+      name: "ApiError",
+      status: 409,
+      code: "eventGame",
+      serverCode: "event_id_conflict",
+      serverMessage: "conflict occurred",
+    });
+  });
+
   it("reports a network failure as status 0", async () => {
     vi.stubGlobal(
       "fetch",
@@ -166,6 +186,31 @@ describe("fetchJson", () => {
 });
 
 describe("messageForStatus", () => {
+  it.each([
+    ["event_id_conflict", "eventGame"],
+    ["game_already_started", "started"],
+    ["game_terminal", "terminal"],
+    ["proposal_changed", "proposalChanged"],
+    ["game_finish_conflict", "finalScore"],
+    ["game_end_score_mismatch", "finalScore"],
+    ["game_identity_locked", "started"],
+    ["legacy_game_unclaimed", "legacy"],
+    ["game_not_found", "notFound"],
+    ["import_conflict", "conflict"],
+    ["amendment_target_other_game", "invalid"],
+    ["setup_unavailable", "unavailable"],
+  ] as const)("maps the server code %s to %s", (serverCode, code) => {
+    expect(messageForStatus(409, "message that would not match", 0, serverCode).code).toBe(
+      code,
+    );
+  });
+
+  it("ignores an unknown server code and falls back to the message matching", () => {
+    expect(
+      messageForStatus(409, "game already started; it is live", 0, "not_a_known_code"),
+    ).toMatchObject({ code: "started" });
+  });
+
   it.each([
     [400, "", "invalid"],
     [401, "", "session"],
