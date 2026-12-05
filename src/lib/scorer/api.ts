@@ -8,7 +8,7 @@ import {
   type AuthSession,
   type Membership,
 } from "./auth";
-import type { GameState, GameStatus } from "./fold";
+import type { GameState, GameStatus } from "@olb/contract/domain";
 import { localized } from "./messages";
 import { DEFAULT_RULES, normalizeRules } from "./rules";
 import type {

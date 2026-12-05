@@ -6,7 +6,7 @@ import {
   previewStatus,
   teamAbbr,
 } from "../../src/lib/scorer/preview";
-import { initialState } from "../../src/lib/scorer/fold";
+import { initialState } from "@olb/contract/domain";
 
 const gameId = "0192f3a0-5b11-7a02-8f3c-1c9d2e3f4a50";
 const batter = "0192f3a2-0001-7000-8000-000000000001";
@@ -32,6 +32,9 @@ const start = (seq = 0) => event(seq, "game.start");
 const inningEnd = (seq: number, inning: number, half: "top" | "bottom", runsScored: number) =>
   event(seq, "inning.end", { inning, half, runsScored, outs: 3 });
 
+const homeRun = (seq: number) =>
+  event(seq, "ball_in_play", { batter, code: "HR", runsBattedIn: 1 });
+
 const pitch = (seq: number, call: string) =>
   event(seq, "pitch", {
     pitchNo: seq,
@@ -51,18 +54,22 @@ describe("deriveLinescore", () => {
     });
   });
 
-  it("keeps unclosed halves null and totals the closed ones", () => {
+  it("keeps unclosed halves null and totals the runs the plays produced", () => {
     const line = deriveLinescore([
       start(),
-      inningEnd(1, 1, "top", 1),
-      inningEnd(2, 1, "bottom", 0),
-      inningEnd(3, 2, "top", 2),
+      homeRun(1),
+      inningEnd(2, 1, "top", 1),
+      inningEnd(3, 1, "bottom", 0),
+      homeRun(4),
+      homeRun(5),
+      inningEnd(6, 2, "top", 2),
     ]);
 
-    expect(line.innings).toEqual([
+    expect(line.innings.slice(0, 2)).toEqual([
       { inning: 1, away: 1, home: 0 },
       { inning: 2, away: 2, home: null },
     ]);
+    expect(line.innings).toHaveLength(9);
     expect(line.awayTotal).toBe(3);
     expect(line.homeTotal).toBe(0);
     expect(line.hasData).toBe(true);

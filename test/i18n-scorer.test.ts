@@ -5,7 +5,7 @@ import { localGameStatusLabel, remoteGameStatusLabel } from "../src/lib/scorer/g
 import { finishTitle } from "../src/lib/scorer/finish";
 import { proposalLabel } from "../src/lib/scorer/proposals";
 import { roleLabel } from "../src/lib/scorer/roles";
-import { initialState, type GameState } from "../src/lib/scorer/fold";
+import { initialState, type GameState } from "@olb/contract/domain";
 import { setupErrorMessage, validateSetupForm } from "../src/lib/setup";
 
 describe("scorer catalog", () => {

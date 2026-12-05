@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/components/i18n-provider";
 import { Bases } from "./bases";
-import type { GameState } from "@/lib/scorer/fold";
+import type { GameState } from "@olb/contract/domain";
 
 interface TeamRowProps {
   name: string;

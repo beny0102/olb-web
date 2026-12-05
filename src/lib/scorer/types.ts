@@ -1,4 +1,4 @@
-import type { GameStatus, TeamSide } from "./fold";
+import type { GameStatus, TeamSide } from "@olb/contract/domain";
 import type { AnyEvent } from "./event";
 import type { RulesProfile } from "./rules";
 

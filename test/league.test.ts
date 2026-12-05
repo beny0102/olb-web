@@ -122,7 +122,8 @@ describe("deriveLinescore", () => {
   it("reads runs from closed half-innings only", () => {
     const line = deriveLinescore(demoEvents);
     expect(line.hasData).toBe(true);
-    expect(line.innings).toEqual([{ inning: 1, away: 1, home: null }]);
+    expect(line.innings[0]).toEqual({ inning: 1, away: 1, home: null });
+    expect(line.innings).toHaveLength(9);
     expect(line.awayTotal).toBe(1);
     expect(line.homeTotal).toBe(0);
   });
@@ -135,16 +136,31 @@ describe("deriveLinescore", () => {
 
   it("keeps both halves of the same inning in one row", () => {
     const events: Event[] = [
-      ...demoEvents.filter((event) => event.type === "inning.end"),
+      ...demoEvents.filter(
+        (event) => event.type === "inning.end" || event.type === "ball_in_play",
+      ),
       {
         ...demoEvents[0]!,
         seq: 99,
+        type: "ball_in_play",
+        payload: { batter: "home-1", code: "HR", runsBattedIn: 1 },
+      } as Event,
+      {
+        ...demoEvents[0]!,
+        seq: 100,
+        type: "ball_in_play",
+        payload: { batter: "home-2", code: "HR", runsBattedIn: 1 },
+      } as Event,
+      {
+        ...demoEvents[0]!,
+        seq: 101,
         type: "inning.end",
         payload: { inning: 1, half: "bottom", runsScored: 2, outs: 3 },
       } as Event,
     ];
     const line = deriveLinescore(events);
-    expect(line.innings).toEqual([{ inning: 1, away: 1, home: 2 }]);
+    expect(line.innings[0]).toEqual({ inning: 1, away: 1, home: 2 });
+    expect(line.innings).toHaveLength(9);
     expect(line.awayTotal).toBe(1);
     expect(line.homeTotal).toBe(2);
   });

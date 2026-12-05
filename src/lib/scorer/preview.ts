@@ -1,26 +1,11 @@
+import { appliedEvents, isKnownEvent, linescore, type GameState } from "@olb/contract/domain";
 import type { Event } from "@olb/contract/types";
 import type { Translate } from "@/lib/i18n/types";
-import { appliedEvents, type GameState } from "./fold";
 import { displayFreeText } from "@/lib/privacy";
 import { localized } from "./messages";
 
-/**
- * One row of the public linescore. A half inning only gets a number once its
- * `inning.end` exists; an unplayed or still-open half stays `null`, exactly as
- * the viewer's `deriveLinescore` in olb-web renders it.
- */
-export interface InningLine {
-  inning: number;
-  away: number | null;
-  home: number | null;
-}
-
-export interface Linescore {
-  innings: InningLine[];
-  awayTotal: number;
-  homeTotal: number;
-  hasData: boolean;
-}
+export { linescore as deriveLinescore };
+export type { InningLine, Linescore } from "@olb/contract/domain";
 
 /** The public status chip: scheduled, live (including suspended) or final. */
 export type PreviewStatus = "scheduled" | "live" | "final";
@@ -29,43 +14,6 @@ export function previewStatus(state: Pick<GameState, "status">): PreviewStatus {
   if (state.status === "final" || state.status === "forfeit") return "final";
   if (state.status === "live" || state.status === "suspended") return "live";
   return "scheduled";
-}
-
-/**
- * Closed half innings only. Totals come from the same `runsScored` the log
- * states, so they match the viewer's linescore; the R column of the breakdown
- * still prefers the local `GameState` score.
- */
-export function deriveLinescore(events: readonly Event[]): Linescore {
-  const rows = new Map<number, { away: number | null; home: number | null }>();
-  let awayTotal = 0;
-  let homeTotal = 0;
-
-  for (const event of appliedEvents(events)) {
-    if (event.type !== "inning.end") continue;
-    const row = rows.get(event.payload.inning) ?? { away: null, home: null };
-    if (event.payload.half === "top") {
-      row.away = event.payload.runsScored;
-      awayTotal += event.payload.runsScored;
-    } else {
-      row.home = event.payload.runsScored;
-      homeTotal += event.payload.runsScored;
-    }
-    rows.set(event.payload.inning, row);
-  }
-
-  const lastInning = rows.size === 0 ? 0 : Math.max(...rows.keys());
-  const innings: InningLine[] = [];
-  for (let inning = 1; inning <= lastInning; inning += 1) {
-    const row = rows.get(inning);
-    innings.push({
-      inning,
-      away: row?.away ?? null,
-      home: row?.home ?? null,
-    });
-  }
-
-  return { innings, awayTotal, homeTotal, hasData: rows.size > 0 };
 }
 
 const PITCH_LABELS: Record<string, string> = {
@@ -133,9 +81,9 @@ export function describeLastPlay(
   names: Readonly<Record<string, string>> = {},
   t?: Translate,
 ): string {
-  const applied = appliedEvents(events).filter(
-    (event) => event.type !== "amendment" && event.type !== "discrepancy",
-  );
+  const applied = appliedEvents(events)
+    .filter(isKnownEvent)
+    .filter((event) => event.type !== "amendment" && event.type !== "discrepancy");
   const event = applied[applied.length - 1];
   if (!event) return localized(t, "scorer.lastPlay.empty", "Sin jugadas todavía");
 

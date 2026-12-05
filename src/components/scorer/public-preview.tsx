@@ -7,7 +7,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { getBoxScore, type GameBoxScore } from "@/lib/scorer/api";
 import { VIEWER_URL } from "@/lib/scorer/config";
 import { statusLabel } from "@/lib/format";
-import type { GameState } from "@/lib/scorer/fold";
+import type { GameState } from "@olb/contract/domain";
 import {
   deriveLinescore,
   describeLastPlay,

@@ -18,7 +18,7 @@ import {
   type ProposalPayload,
 } from "@/lib/scorer/api";
 import { VIEWER_URL } from "@/lib/scorer/config";
-import type { GameState } from "@/lib/scorer/fold";
+import type { GameState } from "@olb/contract/domain";
 import type { OutcomeCode } from "@/lib/scorer/scoring";
 
 const primaryButton =

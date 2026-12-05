@@ -14,6 +14,7 @@ import {
   fetchLeagueTeams,
 } from "./league-api";
 import { CONTRACT_VERSION } from "@olb/contract";
+import { closedInnings, foldGame } from "@olb/contract/domain";
 import { APP_TIME_ZONE } from "./i18n/config";
 import type {
   AnyEvent,
@@ -54,18 +55,7 @@ export interface PortalData {
   fetchedAt: string;
 }
 
-export interface InningLine {
-  inning: number;
-  away: number | null;
-  home: number | null;
-}
-
-export interface Linescore {
-  innings: InningLine[];
-  awayTotal: number;
-  homeTotal: number;
-  hasData: boolean;
-}
+export type { InningLine, Linescore } from "@olb/contract/domain";
 
 /**
  * Loads everything the portal renders. League reads come first; when the API
@@ -385,12 +375,7 @@ export function gameHeadline(entry: PortalGame, t?: Translate): string {
 
 /** Highest inning closed in the log, used instead of the projection's next inning. */
 export function lastClosedInning(events: readonly AnyEvent[]): number | null {
-  let last: number | null = null;
-  for (const event of events) {
-    if (!isKnownEvent(event) || event.type !== "inning.end") continue;
-    if (last === null || event.payload.inning > last) last = event.payload.inning;
-  }
-  return last;
+  return closedInnings(foldGame(events)).last?.inning ?? null;
 }
 
 export function formatTime(value: string | Date): string {
@@ -429,37 +414,7 @@ export function ledgerScore(entry: PortalGame): string {
 }
 
 /**
- * Builds the linescore exclusively from closed half-innings. Runs still in
- * progress are not guessed; the official R column comes from `GameState`.
+ * Builds the linescore from the same fold the rest of the viewer uses, so a
+ * voided or superseded `inning.end` never counts.
  */
-export function deriveLinescore(events: readonly AnyEvent[]): Linescore {
-  const rows = new Map<number, { away: number | null; home: number | null }>();
-  let awayTotal = 0;
-  let homeTotal = 0;
-
-  for (const event of events) {
-    if (!isKnownEvent(event) || event.type !== "inning.end") continue;
-    const row = rows.get(event.payload.inning) ?? { away: null, home: null };
-    if (event.payload.half === "top") {
-      row.away = event.payload.runsScored;
-      awayTotal += event.payload.runsScored;
-    } else {
-      row.home = event.payload.runsScored;
-      homeTotal += event.payload.runsScored;
-    }
-    rows.set(event.payload.inning, row);
-  }
-
-  const lastInning = rows.size === 0 ? 0 : Math.max(...rows.keys());
-  const innings: InningLine[] = [];
-  for (let inning = 1; inning <= lastInning; inning += 1) {
-    const row = rows.get(inning);
-    innings.push({
-      inning,
-      away: row?.away ?? null,
-      home: row?.home ?? null,
-    });
-  }
-
-  return { innings, awayTotal, homeTotal, hasData: rows.size > 0 };
-}
+export { linescore as deriveLinescore } from "@olb/contract/domain";
