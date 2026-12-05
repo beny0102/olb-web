@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import type { Translate } from "@/lib/i18n";
 import { AdminApiError, importRoster } from "@/lib/admin-api";
@@ -156,6 +156,7 @@ export function RosterCsvImport({
     parsed.errors.length === 0 &&
     applied === null &&
     pending === null;
+  const inputId = useId();
 
   return (
     <details className="mt-3 border border-line">
@@ -170,7 +171,14 @@ export function RosterCsvImport({
           </span>
           . {t("admin.csv.instructionsAfter")}
         </p>
+        <label
+          htmlFor={inputId}
+          className="mt-2 block font-label-caps text-label-caps uppercase text-ink-muted"
+        >
+          {t("admin.csv.inputLabel")}
+        </label>
         <textarea
+          id={inputId}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -178,7 +186,7 @@ export function RosterCsvImport({
           }}
           rows={5}
           placeholder={"Ana,García,12,SS\nLuis,Pérez,,CF"}
-          className="mt-2 min-h-32 w-full border border-line-strong bg-raised px-2 py-2 font-body text-body-sm text-ink outline-none transition-colors focus:border-band"
+          className="mt-1 min-h-32 w-full border border-line-strong bg-raised px-2 py-2 font-body text-body-sm text-ink outline-none transition-colors focus:border-band"
         />
         <div className="mt-2 flex flex-wrap gap-2">
           <button

@@ -350,6 +350,7 @@ export const adminEs: MessageCatalog = {
 
   // Roster CSV paste
   "admin.csv.summary": "Pegar CSV",
+  "admin.csv.inputLabel": "Filas del CSV",
   "admin.csv.instructionsBefore": "Una línea por jugador:",
   "admin.csv.instructionsColumns": "nombre, apellido, dorsal, posición",
   "admin.csv.instructionsAfter":
@@ -1045,6 +1046,7 @@ export const adminEn: MessageCatalog = {
 
   // Roster CSV paste
   "admin.csv.summary": "Paste CSV",
+  "admin.csv.inputLabel": "CSV rows",
   "admin.csv.instructionsBefore": "One player per line:",
   "admin.csv.instructionsColumns": "first name, last name, jersey, position",
   "admin.csv.instructionsAfter":

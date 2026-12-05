@@ -41,26 +41,8 @@ async function expectAccessibleBasics(page: Page) {
     [],
   );
 
-  // Textareas are checked for a placeholder instead of a label: the admin CSV
-  // panels still ship unlabeled textareas, tracked for the admin agent.
-  const unlabeledTextareas = await page.locator("textarea").evaluateAll((elements) =>
-    elements
-      .filter(
-        (element) =>
-          element.getClientRects().length > 0 &&
-          !element.getAttribute("aria-label") &&
-          !element.getAttribute("aria-labelledby") &&
-          !element.closest("label") &&
-          !element.getAttribute("placeholder"),
-      )
-      .map((element) => element.outerHTML.slice(0, 120)),
-  );
-  expect(unlabeledTextareas, `textareas with no label or placeholder: ${unlabeledTextareas.join("\n")}`).toEqual(
-    [],
-  );
-
   const unlabeledFields = await page
-    .locator("input:not([type=hidden]), select")
+    .locator("input:not([type=hidden]), select, textarea")
     .evaluateAll((elements) =>
       elements
         .filter((element) => {
