@@ -141,12 +141,11 @@ export function ProposalInbox({ gameId, onAccept, disabled = false }: ProposalIn
               <p className="font-display text-headline-sm text-ink">
                 {proposalLabel(proposal.payload, t)}
               </p>
-              <p className="font-body text-body-sm text-ink-muted">
-                {proposal.author}
-                {formatTime(proposal.createdAt)
-                  ? ` · ${formatTime(proposal.createdAt)}`
-                  : ""}
-              </p>
+              {formatTime(proposal.createdAt) ? (
+                <p className="font-body text-body-sm text-ink-muted">
+                  {formatTime(proposal.createdAt)}
+                </p>
+              ) : null}
             </div>
             <div className="flex gap-space-sm">
               <button

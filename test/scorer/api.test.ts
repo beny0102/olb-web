@@ -211,24 +211,22 @@ describe("proposal endpoints", () => {
     id: "0192f3a2-0100-7000-8000-000000000010",
     gameId: game.id,
     createdAt: "2026-11-04T15:12:00.000Z",
-    author: "Verificador",
     status: "open",
     payload: { kind: "pitch", call: "S" },
   };
 
-  it("creates a proposal with the author and the payload", async () => {
+  it("creates a proposal with the payload only", async () => {
     const mock = fetchMock(() => response(proposal, 201));
     vi.stubGlobal("fetch", mock);
 
     await expect(
-      createProposal(game.id, { kind: "pitch", call: "S" }, "Verificador"),
+      createProposal(game.id, { kind: "pitch", call: "S" }),
     ).resolves.toEqual(proposal);
 
     const [url, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`http://localhost:3001/games/${game.id}/proposals`);
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({
-      author: "Verificador",
       payload: { kind: "pitch", call: "S" },
     });
   });

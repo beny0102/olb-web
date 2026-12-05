@@ -127,7 +127,6 @@ export interface Proposal {
   id: string;
   gameId: string;
   createdAt: string;
-  author: string;
   status: ProposalStatus;
   payload: ProposalPayload;
 }
@@ -339,11 +338,10 @@ export function appendEvent(gameId: string, event: Event): Promise<Event> {
 export function createProposal(
   gameId: string,
   payload: ProposalPayload,
-  author: string,
 ): Promise<Proposal> {
   return fetchJson<Proposal>(`/games/${encodeURIComponent(gameId)}/proposals`, {
     method: "POST",
-    body: JSON.stringify({ author, payload }),
+    body: JSON.stringify({ payload }),
   });
 }
 

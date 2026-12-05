@@ -21,8 +21,6 @@ import { VIEWER_URL } from "@/lib/scorer/config";
 import type { GameState } from "@/lib/scorer/fold";
 import type { OutcomeCode } from "@/lib/scorer/scoring";
 
-const NAME_KEY = "olb-scorer-verifier-name";
-
 const primaryButton =
   "inline-flex min-h-12 items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band";
 
@@ -41,7 +39,6 @@ export default function VerifierPage() {
   const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
-  const defaultAuthor = t("scorer.verify.defaultAuthor");
 
   const [game, setGame] = useState<ApiGame | null>(null);
   const [state, setState] = useState<GameState | null>(null);
@@ -49,7 +46,6 @@ export default function VerifierPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [author, setAuthor] = useState(defaultAuthor);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [showOutcomes, setShowOutcomes] = useState(false);
@@ -58,11 +54,6 @@ export default function VerifierPage() {
   function messageFor(caught: unknown): string {
     return apiErrorLabel(caught, t) ?? t("scorer.verify.sendError");
   }
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(NAME_KEY);
-    if (stored !== null && stored.trim() !== "") setAuthor(stored);
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -134,18 +125,13 @@ export default function VerifierPage() {
 
   const closed = state !== null && isFinished(state.status);
 
-  function changeAuthor(value: string): void {
-    setAuthor(value);
-    window.localStorage.setItem(NAME_KEY, value);
-  }
-
   async function send(payload: ProposalPayload): Promise<void> {
     if (!game || sending || closed) return;
     setSending(true);
     setError(null);
 
     try {
-      await createProposal(game.id, payload, author.trim() || defaultAuthor);
+      await createProposal(game.id, payload);
       setSent(true);
       if (sentTimer.current !== null) window.clearTimeout(sentTimer.current);
       sentTimer.current = window.setTimeout(() => setSent(false), 2000);
@@ -269,24 +255,6 @@ export default function VerifierPage() {
           batter={null}
           pitcher={null}
         />
-
-        <div>
-          <label
-            htmlFor="verifier-name"
-            className="font-label-caps text-label-caps uppercase text-ink-muted"
-          >
-            {t("scorer.verify.yourName")}
-          </label>
-          <input
-            id="verifier-name"
-            type="text"
-            value={author}
-            onChange={(event) => changeAuthor(event.target.value)}
-            maxLength={60}
-            disabled={closed}
-            className="mt-space-xs min-h-12 w-full rounded-none border border-line-strong bg-raised px-space-sm font-body text-body-md text-ink disabled:opacity-60"
-          />
-        </div>
 
         {closed ? (
           <p
