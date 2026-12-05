@@ -37,6 +37,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.player.noName": "Sin nombre",
   "scorer.player.numbered": "Jugador {number}",
 
+  "scorer.error.kicker": "Error de la aplicación",
+  "scorer.error.title": "No pudimos mostrar esta pantalla.",
+  "scorer.error.body":
+    "El error quedó registrado en la consola de este dispositivo. Vuelve a intentar o regresa al anotador.",
   "scorer.api.error.invalid": "Los datos del juego no son válidos.",
   "scorer.api.error.session": "Tu sesión venció. Inicia sesión de nuevo.",
   "scorer.api.error.forbidden": "No tienes permiso para esta acción.",
@@ -721,6 +725,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.player.noName": "Unnamed",
   "scorer.player.numbered": "Player {number}",
 
+  "scorer.error.kicker": "Application error",
+  "scorer.error.title": "We could not show this screen.",
+  "scorer.error.body":
+    "The error was logged in this device's console. Try again or return to the scorer.",
   "scorer.api.error.invalid": "The game data is not valid.",
   "scorer.api.error.session": "Your session expired. Sign in again.",
   "scorer.api.error.forbidden": "You do not have permission for this action.",
