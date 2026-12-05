@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { useStoredFlag } from "@/components/admin/hooks/use-stored-flag";
 import {
   ONBOARDING_DISMISSED_KEY,
   onboardingChecklist,
@@ -34,27 +34,10 @@ function ChecklistLink({ item }: { item: OnboardingItem }) {
 
 export function OnboardingChecklist({ data }: { data: OnboardingData }) {
   const { t } = useI18n();
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, dismiss] = useStoredFlag(ONBOARDING_DISMISSED_KEY);
   const items = onboardingChecklist(data, t);
   const ready = onboardingReady(items);
   const pending = items.filter((item) => !item.done);
-
-  useEffect(() => {
-    try {
-      setDismissed(window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "1");
-    } catch {
-      setDismissed(false);
-    }
-  }, []);
-
-  function handleDismiss() {
-    try {
-      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, "1");
-    } catch {
-      // Storage can be unavailable in private mode; dismiss for this render.
-    }
-    setDismissed(true);
-  }
 
   if (dismissed) return null;
 
@@ -79,7 +62,7 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
         </span>
         <button
           type="button"
-          onClick={handleDismiss}
+          onClick={dismiss}
           className="ml-auto min-h-9 border border-line-strong px-3 font-label-caps text-label-caps uppercase text-ink transition-colors hover:border-accent hover:text-accent"
         >
           {t("admin.onboarding.hide")}
@@ -109,7 +92,7 @@ export function OnboardingChecklist({ data }: { data: OnboardingData }) {
           </div>
           <button
             type="button"
-            onClick={handleDismiss}
+            onClick={dismiss}
             className="min-h-9 border border-line-strong px-3 font-label-caps text-label-caps uppercase text-ink-muted transition-colors hover:border-accent hover:text-accent"
           >
             {t("admin.onboarding.hide")}
