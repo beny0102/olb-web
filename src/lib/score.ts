@@ -1,5 +1,11 @@
 export const SCORE_BASE_PATH = "/score";
 export const SCORE_SW_PATH = "/score/sw.js";
+/**
+ * Static install metadata. `lang` in the manifest is the deployment default
+ * (`es`); per-request document language still comes from the `lang` attribute
+ * in `src/app/layout.tsx`. Translating install metadata would require one
+ * manifest per locale, which this single-league scorer does not have.
+ */
 export const SCORE_MANIFEST_PATH = "/score/manifest.webmanifest";
 export const SCORE_ICON_PATH = "/score/icon.svg";
 
