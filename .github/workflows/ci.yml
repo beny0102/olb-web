@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -13,9 +20,12 @@ jobs:
         with:
           path: olb-web
 
+      # The contract checkout is pinned to a release tag: bump this ref when
+      # olb-contract releases, so CI never builds against an arbitrary HEAD.
       - uses: actions/checkout@v4
         with:
           repository: beny0102/olb-contract
+          ref: v0.2.0
           path: olb-contract
 
       - uses: actions/setup-node@v4
@@ -33,6 +43,14 @@ jobs:
 
       - working-directory: olb-web
         run: npm ci
+
+      - working-directory: olb-web
+        run: npm audit --omit=dev --audit-level=high
+
+      # Lint findings are surfaced here but do not gate the build yet.
+      - working-directory: olb-web
+        run: npm run lint
+        continue-on-error: true
 
       - working-directory: olb-web
         run: npm run typecheck
