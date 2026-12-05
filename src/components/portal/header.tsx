@@ -117,18 +117,22 @@ export async function PortalHeader({
 
           <div className="hidden shrink-0 items-center gap-3 md:flex">
             <LocaleSwitcher className="shrink-0" />
-            <a
-              href="https://github.com/beny0102/olb-contract"
-              rel="noreferrer"
-              target="_blank"
-              className="inline-flex items-center border-b-2 border-transparent bg-band px-4 py-2 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
-            >
-              {t("portal.header.contract", { version: CONTRACT_VERSION })}
-            </a>
-            <span className="inline-flex items-center gap-1.5 border border-line-strong px-2 py-1 font-label-caps text-label-caps uppercase text-ink">
-              <span className="size-1.5 bg-accent" />
-              {t("portal.header.openRecord")}
-            </span>
+            {/* The contract badge and open-record status are secondary; below
+                2xl they squeeze the league name into an ellipsis. */}
+            <div className="hidden items-center gap-3 2xl:flex">
+              <a
+                href="https://github.com/beny0102/olb-contract"
+                rel="noreferrer"
+                target="_blank"
+                className="inline-flex items-center border-b-2 border-transparent bg-band px-4 py-2 font-body text-[12px] font-bold uppercase tracking-[0.08em] text-band-ink transition-colors hover:border-accent"
+              >
+                {t("portal.header.contract", { version: CONTRACT_VERSION })}
+              </a>
+              <span className="inline-flex items-center gap-1.5 border border-line-strong px-2 py-1 font-label-caps text-label-caps uppercase text-ink">
+                <span className="size-1.5 bg-accent" />
+                {t("portal.header.openRecord")}
+              </span>
+            </div>
           </div>
         </div>
 

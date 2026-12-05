@@ -27,6 +27,14 @@ test.describe("visual smoke", () => {
 
       await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      if (viewport.width >= 1280) {
+        const leagueName = page.locator("header").getByText("Liga Metropolitana", { exact: true });
+        await expect(leagueName).toBeVisible();
+        expect(
+          await leagueName.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          "the league name must not be truncated at 1280",
+        ).toBe(true);
+      }
       await shot(page, "portal-home", viewport.name);
 
       await page.goto(`/games/${GAME_ID}`);
