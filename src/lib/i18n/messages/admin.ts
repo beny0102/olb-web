@@ -107,6 +107,7 @@ export const adminEs: MessageCatalog = {
     ". Pide acceso a la organización o usa la cuenta de demostración.",
   "admin.noAccess.logout": "Cerrar sesión",
   "admin.session.checking": "Comprobando sesión…",
+  "admin.session.expired": "Tu sesión venció. Inicia sesión de nuevo.",
 
   // Console header
   "admin.console.badge": "Consola de liga",
@@ -802,6 +803,7 @@ export const adminEn: MessageCatalog = {
     "membership. Ask for organization access or use the demo account.",
   "admin.noAccess.logout": "Sign out",
   "admin.session.checking": "Checking session…",
+  "admin.session.expired": "Your session expired. Sign in again.",
 
   // Console header
   "admin.console.badge": "League console",

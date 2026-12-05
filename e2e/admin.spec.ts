@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installApiMock } from "./support/api-mock";
+import { BROWSER_API_ORIGIN, installApiMock } from "./support/api-mock";
 import { collectCspViolations, expectNoCspViolations } from "./support/csp";
 import { seedToken, USER } from "./support/fixtures";
 
@@ -49,5 +49,45 @@ test.describe("admin", () => {
       page.getByRole("status").filter({ hasText: "Campo redactado de forma permanente." }),
     ).toBeVisible();
     await expectNoCspViolations(violations);
+  });
+
+  test("returns to login when an authenticated request answers 401", async ({ page }) => {
+    await installApiMock(page, { role: "org_admin" });
+    await page.goto("/admin");
+    await page.evaluate(() => {
+      window.localStorage.setItem("olb.admin.token", "e2e-token");
+    });
+    await page.reload();
+    await expect(page.getByText(USER.email).first()).toBeVisible();
+
+    // A 24 h sliding session expires server-side; the next authenticated
+    // catalog request answers 401 and the console must stop pretending it is
+    // still signed in.
+    await page.route(`${BROWSER_API_ORIGIN}/admin/organizations/**/teams*`, async (route) => {
+      if (route.request().method() === "OPTIONS") {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "authorization,content-type",
+        },
+        body: JSON.stringify({ message: "Unauthorized" }),
+      });
+    });
+    await page.reload();
+
+    await expect(
+      page.getByRole("heading", { name: "Consola de administración" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Tu sesión venció. Inicia sesión de nuevo."),
+    ).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("olb.admin.token")))
+      .toBeNull();
   });
 });

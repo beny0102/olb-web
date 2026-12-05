@@ -24,6 +24,7 @@ import {
 import {
   AdminApiError,
   deleteGame,
+  login,
   updateGame,
 } from "@/lib/admin-api";
 
@@ -321,5 +322,38 @@ describe("game status labels", () => {
     expect(gameStatusLabel("final")).toBe("Final");
     expect(gameStatusLabel("suspended")).toBe("Suspendido");
     expect(gameStatusLabel("forfeit")).toBe("Cedido");
+  });
+});
+
+describe("admin session expiry", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("notifies the console when an authenticated request returns 401", async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+
+    await expect(deleteGame("token", "game-1")).rejects.toMatchObject({ status: 401 });
+
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+    expect(dispatchEvent.mock.calls[0]?.[0]).toMatchObject({
+      type: "olb-auth-expired",
+    });
+  });
+
+  it("does not treat a rejected login as an expired session", async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 401 })),
+    );
+
+    await expect(login("admin@olb.test", "wrong")).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(dispatchEvent).not.toHaveBeenCalled();
   });
 });

@@ -83,6 +83,29 @@ export function useAdminSession() {
       .catch(() => setOrganizations([]));
   }, [phase]);
 
+  // A 24 h sliding session can expire while the console is open. Any
+  // authenticated 401 dispatches this event; drop the token and reopen login
+  // instead of leaving a signed-in shell that only shows request errors.
+  useEffect(() => {
+    function expired(): void {
+      try {
+        window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+      } catch {
+        // Blocked storage must not trap the user in the console.
+      }
+      setToken(null);
+      setUser(null);
+      setMemberships([]);
+      setOrganizations([]);
+      setOrganizationId(null);
+      setBootError(t("admin.session.expired"));
+      setPhase("login");
+    }
+
+    window.addEventListener("olb-auth-expired", expired);
+    return () => window.removeEventListener("olb-auth-expired", expired);
+  }, [t]);
+
   useEffect(() => {
     if (!token) return;
     let cancelled = false;

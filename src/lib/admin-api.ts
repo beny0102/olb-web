@@ -50,6 +50,13 @@ import {
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 const TIMEOUT_MS = 8000;
 
+/** Tells the console that the stored token is no longer valid. */
+function notifyAuthExpired(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("olb-auth-expired"));
+  }
+}
+
 export function adminApiBase(): string {
   return BASE;
 }
@@ -116,6 +123,7 @@ async function requestResponse<T>(
 
   const payload = readJson(await response.text());
   if (!response.ok) {
+    if (response.status === 401 && options.token) notifyAuthExpired();
     throw new AdminApiError(
       response.status,
       adminErrorMessage(response.status),
@@ -599,6 +607,7 @@ export async function exportLeague(
   const content = await response.text();
   const payload = readJson(content);
   if (!response.ok) {
+    if (response.status === 401) notifyAuthExpired();
     throw new AdminApiError(
       response.status,
       adminErrorMessage(response.status),
