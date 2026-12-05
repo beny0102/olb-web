@@ -12,7 +12,7 @@ export interface SetupLineups {
 
 const POSITIONS: Player["position"][] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-/** The contract flattening of the scorer's nested rules profile. */
+/** The contract fields for the scorer's flat rules profile. */
 function contractRules(rules: RulesProfile): ContractRulesProfile {
   // `RulesProfile` allows extra fields, so the additive domain thresholds ride
   // along in `game.start` and `normalizeRules` can restore them on reload.
