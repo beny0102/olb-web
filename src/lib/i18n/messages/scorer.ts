@@ -42,6 +42,24 @@ export const scorerEs: MessageCatalog = {
   "scorer.api.error.forbidden": "No tienes permiso para esta acción.",
   "scorer.api.error.notFound": "No encontramos ese juego.",
   "scorer.api.error.conflict": "Ese juego ya existe o ya tiene eventos.",
+  "scorer.api.error.eventGame":
+    "El identificador de esa jugada pertenece a otro juego. No se puede sincronizar aquí.",
+  "scorer.api.error.started":
+    "Otro dispositivo ya inició este juego. Recupera el registro del servidor antes de anotar.",
+  "scorer.api.error.terminal":
+    "El juego ya terminó en el servidor y no admite más jugadas.",
+  "scorer.api.error.proposalChanged":
+    "La propuesta cambió mientras se resolvía. Vuelve a intentarlo.",
+  "scorer.api.error.finalScore":
+    "El marcador final no coincide con las jugadas registradas.",
+  "scorer.api.error.tooLarge":
+    "La jugada es demasiado grande para el servidor. Exporta el juego para soporte.",
+  "scorer.api.error.rateLimited":
+    "El servidor limitó las solicitudes. Inténtalo de nuevo en {seconds} s.",
+  "scorer.api.error.rateLimitedLater":
+    "El servidor limitó las solicitudes. Inténtalo de nuevo más tarde.",
+  "scorer.api.error.unavailable":
+    "El servicio está temporalmente ocupado. Inténtalo de nuevo en unos instantes.",
   "scorer.api.error.server": "El servidor tuvo un problema. Inténtalo de nuevo.",
   "scorer.api.error.request": "No pudimos completar la solicitud ({status}).",
   "scorer.api.error.timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo.",
@@ -171,6 +189,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.score.suspend": "Suspender",
   "scorer.score.eject": "Expulsar",
   "scorer.score.recoveredLocal": "Ya están en este dispositivo.",
+  "scorer.score.remoteImported":
+    "Otro dispositivo había anotado más jugadas. Se descargaron antes de seguir.",
+  "scorer.score.remoteBlocked":
+    "Otro dispositivo avanzó este juego y hay jugadas sin enviar aquí. Sincroniza antes de seguir anotando para no duplicar jugadas.",
   "scorer.score.confirmFinish": "Sí, finalizar",
   "scorer.score.confirmShortened": "Finalizar como juego corto",
   "scorer.score.keepScoring": "Seguir anotando",
@@ -484,6 +506,83 @@ export const scorerEs: MessageCatalog = {
   "scorer.sync.upToDate": "Al día · {events}",
   "scorer.sync.events": "{count} eventos",
   "scorer.sync.error": "No pudimos sincronizar las jugadas.",
+  "scorer.sync.failed.one": "1 jugada rechazada",
+  "scorer.sync.failed.other": "{count} jugadas rechazadas",
+  "scorer.sync.backoff": "Reintentando en {seconds} s · {pending}",
+
+  "scorer.failed.title.one": "1 jugada rechazada por el servidor",
+  "scorer.failed.title.other": "{count} jugadas rechazadas por el servidor",
+  "scorer.failed.intro":
+    "Estas jugadas no se reintentan solas. Revisa el motivo y descártalas en este dispositivo o exporta el juego para soporte. Nada se borra del registro hasta que lo confirmes.",
+  "scorer.failed.eventSeq": "Jugada #{seq}",
+  "scorer.failed.noReason": "El servidor no dio un motivo.",
+  "scorer.failed.serverMessage": "Detalle del servidor: {message}",
+  "scorer.failed.http": "HTTP {status} · {time}",
+  "scorer.failed.view": "Ver jugada",
+  "scorer.failed.hide": "Ocultar",
+  "scorer.failed.discard": "Descartar",
+  "scorer.failed.confirm":
+    "¿Descartar esta jugada en este dispositivo? El servidor no la guardó, así que no se enviará.",
+  "scorer.failed.confirmVoided":
+    "Hay jugadas posteriores que dependen de esta. Al descartarla se añadirá una anulación local para que el marcador siga siendo coherente; esa anulación no se envía al servidor.",
+  "scorer.failed.confirmAction": "Sí, descartar",
+  "scorer.failed.cancel": "Cancelar",
+  "scorer.failed.export": "Exportar para soporte",
+  "scorer.failed.exported": "Juego exportado.",
+  "scorer.failed.exportError": "No pudimos exportar el juego.",
+  "scorer.failed.discardError": "No pudimos descartar la jugada.",
+  "scorer.failed.discarded": "Jugada descartada en este dispositivo.",
+  "scorer.failed.discardedVoided":
+    "Jugada descartada y anulada localmente para las jugadas posteriores.",
+
+  "scorer.storage.summary": "Almacenamiento local: {usage} de {quota}.",
+  "scorer.storage.unsupported":
+    "Este navegador no ofrece almacenamiento persistente. Exporta el juego al terminar.",
+  "scorer.storage.denied":
+    "El navegador no garantizó el almacenamiento persistente. Exporta tus juegos con regularidad para no perderlos.",
+  "scorer.storage.low":
+    "Queda poco espacio local ({usage} de {quota}). Exporta tus juegos y libera espacio antes de seguir anotando.",
+  "scorer.storage.export": "Exportar juegos",
+  "scorer.storage.exported": "Juegos exportados.",
+
+  "scorer.logout.title": "Cerrar sesión con datos offline",
+  "scorer.logout.intro":
+    "Este dispositivo tiene jugadas sin enviar. Sincronízalas o expórtalas antes de borrar los datos locales.",
+  "scorer.logout.remaining": "{pending} pendientes · {failed} rechazadas",
+  "scorer.logout.checkError":
+    "No pudimos revisar los datos locales. No cerramos la sesión para no perder jugadas.",
+  "scorer.logout.exported": "Juegos exportados.",
+  "scorer.logout.syncNow": "Sincronizar ahora",
+  "scorer.logout.export": "Exportar",
+  "scorer.logout.delete": "Borrar datos y salir",
+  "scorer.logout.deleteConfirm":
+    "Se borrarán los juegos, alineaciones y jugadas guardadas en este dispositivo. Esta acción no se puede deshacer.",
+  "scorer.logout.deleteForever": "Borrar de todos modos",
+  "scorer.logout.cancel": "Cancelar",
+
+  "scorer.offlineData.title": "Datos offline",
+  "scorer.offlineData.badge": "Este dispositivo",
+  "scorer.offlineData.intro":
+    "Borra los juegos, alineaciones y jugadas guardados aquí. Úsalo al terminar en un dispositivo compartido o antes de cerrar sesión.",
+  "scorer.offlineData.counts":
+    "{games} juegos · {pending} pendientes · {failed} rechazadas",
+  "scorer.offlineData.delete": "Borrar datos offline",
+  "scorer.offlineData.confirm":
+    "Se borrarán los juegos y jugadas de este dispositivo. Exporta primero si aún no los enviaste. Esta acción no se puede deshacer.",
+  "scorer.offlineData.confirmAction": "Sí, borrar todo",
+  "scorer.offlineData.cancel": "Cancelar",
+  "scorer.offlineData.export": "Exportar antes",
+  "scorer.offlineData.exported": "Juegos exportados.",
+  "scorer.offlineData.exportError": "No pudimos exportar los juegos.",
+  "scorer.offlineData.deleted": "Datos offline borrados.",
+  "scorer.offlineData.deleteError": "No pudimos borrar los datos offline.",
+
+  "scorer.lock.title": "Solo lectura",
+  "scorer.lock.readOnly":
+    "Otra pestaña está anotando este juego. Esta pestaña es de solo lectura.",
+  "scorer.lock.hint":
+    "Cierra la otra pestaña o ventana para retomar la anotación aquí. Tus jugadas locales no se pierden.",
+  "scorer.lock.backHome": "Volver al inicio",
 
   "scorer.offline.playing": "Sin conexión. Las jugadas se guardan en este dispositivo.",
   "scorer.offline.shellFallback":
@@ -494,6 +593,9 @@ export const scorerEs: MessageCatalog = {
   "scorer.sw.unsupported": "Sin soporte de service worker",
   "scorer.sw.error": "Error de service worker",
   "scorer.sw.registerError": "No se pudo registrar el service worker.",
+  "scorer.sw.updateReady": "Actualización disponible",
+  "scorer.sw.updateNow": "Actualizar",
+  "scorer.sw.updating": "Actualizando…",
 
   "scorer.localStore.scanning": "Revisando partidos locales…",
   "scorer.localStore.empty": "Sin partidos locales en este dispositivo.",
@@ -626,6 +728,24 @@ export const scorerEn: MessageCatalog = {
   "scorer.api.error.forbidden": "You do not have permission for this action.",
   "scorer.api.error.notFound": "We could not find that game.",
   "scorer.api.error.conflict": "That game already exists or already has events.",
+  "scorer.api.error.eventGame":
+    "That play id belongs to another game. It cannot sync here.",
+  "scorer.api.error.started":
+    "Another device already started this game. Recover the server log before scoring.",
+  "scorer.api.error.terminal":
+    "The game is already final on the server and accepts no more plays.",
+  "scorer.api.error.proposalChanged":
+    "The proposal changed while it was being resolved. Try again.",
+  "scorer.api.error.finalScore":
+    "The final score does not match the recorded plays.",
+  "scorer.api.error.tooLarge":
+    "The play is too large for the server. Export the game for support.",
+  "scorer.api.error.rateLimited":
+    "The server rate-limited the request. Try again in {seconds} s.",
+  "scorer.api.error.rateLimitedLater":
+    "The server rate-limited the request. Try again later.",
+  "scorer.api.error.unavailable":
+    "The service is temporarily busy. Try again in a moment.",
   "scorer.api.error.server": "The server had a problem. Try again.",
   "scorer.api.error.request": "We could not complete the request ({status}).",
   "scorer.api.error.timeout": "The server took too long to answer. Try again.",
@@ -750,6 +870,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.score.suspend": "Suspend",
   "scorer.score.eject": "Eject",
   "scorer.score.recoveredLocal": "They are already on this device.",
+  "scorer.score.remoteImported":
+    "Another device had scored more plays. They were downloaded before continuing.",
+  "scorer.score.remoteBlocked":
+    "Another device moved this game forward and there are unsent plays here. Sync before scoring again so plays are not duplicated.",
   "scorer.score.confirmFinish": "Yes, finish",
   "scorer.score.confirmShortened": "Finish as shortened game",
   "scorer.score.keepScoring": "Keep scoring",
@@ -1059,6 +1183,83 @@ export const scorerEn: MessageCatalog = {
   "scorer.sync.upToDate": "Up to date · {events}",
   "scorer.sync.events": "{count} events",
   "scorer.sync.error": "We could not sync the plays.",
+  "scorer.sync.failed.one": "1 rejected play",
+  "scorer.sync.failed.other": "{count} rejected plays",
+  "scorer.sync.backoff": "Retrying in {seconds}s · {pending}",
+
+  "scorer.failed.title.one": "1 play rejected by the server",
+  "scorer.failed.title.other": "{count} plays rejected by the server",
+  "scorer.failed.intro":
+    "These plays do not retry on their own. Review the reason and discard them on this device, or export the game for support. Nothing leaves the log until you confirm.",
+  "scorer.failed.eventSeq": "Play #{seq}",
+  "scorer.failed.noReason": "The server gave no reason.",
+  "scorer.failed.serverMessage": "Server detail: {message}",
+  "scorer.failed.http": "HTTP {status} · {time}",
+  "scorer.failed.view": "View play",
+  "scorer.failed.hide": "Hide",
+  "scorer.failed.discard": "Discard",
+  "scorer.failed.confirm":
+    "Discard this play on this device? The server never stored it, so it will not be sent.",
+  "scorer.failed.confirmVoided":
+    "Later plays depend on this one. Discarding it appends a local void amendment so the score stays coherent; that amendment is not sent to the server.",
+  "scorer.failed.confirmAction": "Yes, discard",
+  "scorer.failed.cancel": "Cancel",
+  "scorer.failed.export": "Export for support",
+  "scorer.failed.exported": "Game exported.",
+  "scorer.failed.exportError": "We could not export the game.",
+  "scorer.failed.discardError": "We could not discard the play.",
+  "scorer.failed.discarded": "Play discarded on this device.",
+  "scorer.failed.discardedVoided":
+    "Play discarded and voided locally for later plays.",
+
+  "scorer.storage.summary": "Local storage: {usage} of {quota}.",
+  "scorer.storage.unsupported":
+    "This browser does not offer persistent storage. Export the game when you finish.",
+  "scorer.storage.denied":
+    "The browser did not grant persistent storage. Export your games regularly so you do not lose them.",
+  "scorer.storage.low":
+    "Local space is running low ({usage} of {quota}). Export your games and free space before scoring more.",
+  "scorer.storage.export": "Export games",
+  "scorer.storage.exported": "Games exported.",
+
+  "scorer.logout.title": "Sign out with offline data",
+  "scorer.logout.intro":
+    "This device has plays that have not been sent. Sync or export them before deleting the local data.",
+  "scorer.logout.remaining": "{pending} pending · {failed} rejected",
+  "scorer.logout.checkError":
+    "We could not inspect the local data. We did not sign out, so no play is lost.",
+  "scorer.logout.exported": "Games exported.",
+  "scorer.logout.syncNow": "Sync now",
+  "scorer.logout.export": "Export",
+  "scorer.logout.delete": "Delete data and sign out",
+  "scorer.logout.deleteConfirm":
+    "Games, lineups and plays saved on this device will be deleted. This cannot be undone.",
+  "scorer.logout.deleteForever": "Delete anyway",
+  "scorer.logout.cancel": "Cancel",
+
+  "scorer.offlineData.title": "Offline data",
+  "scorer.offlineData.badge": "This device",
+  "scorer.offlineData.intro":
+    "Delete the games, lineups and plays saved here. Use it when you finish on a shared device or before signing out.",
+  "scorer.offlineData.counts":
+    "{games} games · {pending} pending · {failed} rejected",
+  "scorer.offlineData.delete": "Delete offline data",
+  "scorer.offlineData.confirm":
+    "The games and plays on this device will be deleted. Export first if you have not sent them yet. This cannot be undone.",
+  "scorer.offlineData.confirmAction": "Yes, delete everything",
+  "scorer.offlineData.cancel": "Cancel",
+  "scorer.offlineData.export": "Export first",
+  "scorer.offlineData.exported": "Games exported.",
+  "scorer.offlineData.exportError": "We could not export the games.",
+  "scorer.offlineData.deleted": "Offline data deleted.",
+  "scorer.offlineData.deleteError": "We could not delete the offline data.",
+
+  "scorer.lock.title": "Read only",
+  "scorer.lock.readOnly":
+    "Another tab is scoring this game. This tab is read only.",
+  "scorer.lock.hint":
+    "Close the other tab or window to resume scoring here. Your local plays are not lost.",
+  "scorer.lock.backHome": "Back home",
 
   "scorer.offline.playing": "Offline. Plays are saved on this device.",
   "scorer.offline.shellFallback":
@@ -1069,6 +1270,9 @@ export const scorerEn: MessageCatalog = {
   "scorer.sw.unsupported": "Service worker not supported",
   "scorer.sw.error": "Service worker error",
   "scorer.sw.registerError": "The service worker could not be registered.",
+  "scorer.sw.updateReady": "Update available",
+  "scorer.sw.updateNow": "Update",
+  "scorer.sw.updating": "Updating…",
 
   "scorer.localStore.scanning": "Checking local games…",
   "scorer.localStore.empty": "No local games on this device.",

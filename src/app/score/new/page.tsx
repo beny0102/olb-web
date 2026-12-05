@@ -12,6 +12,7 @@ import {
   listOrganizations,
   type Organization,
 } from "@/lib/scorer/api";
+import { scoringOrganizationChoice } from "@/lib/scorer/organizations";
 import { DEFAULT_RULES } from "@/lib/scorer/rules";
 import { localStore } from "@/lib/scorer/store";
 
@@ -21,11 +22,9 @@ const FIELD_CLASS =
 const LABEL_CLASS =
   "block font-label-caps text-label-caps uppercase text-ink-muted";
 
-const SCORING_ROLES = ["org_admin", "competition_admin", "team_admin", "scorer"];
-
 export default function NewGamePage() {
   const { t } = useI18n();
-  const { memberships } = useAuth();
+  const { memberships, scoringOrganizations } = useAuth();
   const router = useRouter();
   const [homeTeam, setHomeTeam] = useState("");
   const [awayTeam, setAwayTeam] = useState("");
@@ -37,33 +36,38 @@ export default function NewGamePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const scoringOrganizationIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const membership of memberships) {
-      if (
-        membership.scopeType === "organization" &&
-        SCORING_ROLES.includes(membership.role)
-      ) {
-        ids.add(membership.scopeId);
-      }
-    }
-    return [...ids];
-  }, [memberships]);
-  const needsOrganization = scoringOrganizationIds.length > 1;
+  // The API's additive scoringOrganizations is authoritative when present.
+  // Older deployments omit it; then the direct-membership scan keeps working.
+  const organizationChoice = useMemo(
+    () => scoringOrganizationChoice(scoringOrganizations, memberships),
+    [memberships, scoringOrganizations],
+  );
+  const {
+    options: serverOptions,
+    membershipIds,
+    needsSelector,
+    defaultId,
+  } = organizationChoice;
+  const needsOrganization = needsSelector;
+  const organizationOptions = serverOptions ?? organizations;
 
   useEffect(() => {
-    if (!needsOrganization) {
-      setOrganizations([]);
-      setOrganizationId("");
-      setOrganizationError(null);
-      return;
+    if (serverOptions !== null || !needsOrganization) {
+      // Deferred so a reset from a changed session does not render in the
+      // effect body; the selector is hidden in this branch.
+      const timer = window.setTimeout(() => {
+        setOrganizations([]);
+        setOrganizationId("");
+        setOrganizationError(null);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
     let cancelled = false;
     listOrganizations()
       .then((all) => {
         if (cancelled) return;
         const available = all.filter((organization) =>
-          scoringOrganizationIds.includes(organization.id),
+          membershipIds.includes(organization.id),
         );
         setOrganizations(available);
         setOrganizationError(
@@ -78,7 +82,7 @@ export default function NewGamePage() {
     return () => {
       cancelled = true;
     };
-  }, [needsOrganization, scoringOrganizationIds, t]);
+  }, [membershipIds, needsOrganization, serverOptions, t]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -106,7 +110,9 @@ export default function NewGamePage() {
         awayTeam: awayTeam.trim(),
         scheduledStart: start,
         venue: venue.trim() || null,
-        organizationId: needsOrganization ? organizationId : undefined,
+        organizationId: needsOrganization
+          ? organizationId
+          : defaultId ?? undefined,
       });
       await localStore().putGame({
         id: game.id,
@@ -199,7 +205,7 @@ export default function NewGamePage() {
                 className={FIELD_CLASS}
               >
                 <option value="">{t("scorer.newGame.organizationPlaceholder")}</option>
-                {organizations.map((organization) => (
+                {organizationOptions.map((organization) => (
                   <option key={organization.id} value={organization.id}>
                     {organization.name}
                   </option>

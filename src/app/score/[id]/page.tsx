@@ -10,8 +10,12 @@ import { ReadOnlyPanel } from "@/components/scorer/read-only-panel";
 import { RulesCard } from "@/components/scorer/rules-card";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
 import { VerifierLink } from "@/components/scorer/verifier-link";
-import { ApiError, apiErrorLabel, prepareLeagueGame } from "@/lib/scorer/api";
+import { apiErrorLabel, prepareLeagueGame } from "@/lib/scorer/api";
 import { APP_TIME_ZONE, LOCALE_TAG } from "@/lib/i18n/config";
+import { cacheScoreGameRoutes } from "@/lib/score";
+import { clampOccurredAtBatch } from "@/lib/scorer/clock";
+import { orderStoredEvents } from "@/lib/scorer/db";
+import { useGameLock } from "@/lib/scorer/game-lock";
 import { localGameStatus, localGameStatusLabel } from "@/lib/scorer/game-status";
 import { hasScoringRole } from "@/lib/scorer/roles";
 import { lineupStartErrors, rosterStartErrors } from "@/lib/scorer/start";
@@ -53,6 +57,7 @@ export default function GameSetupPage() {
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
   const router = useRouter();
   const { user, memberships } = useAuth();
+  const lock = useGameLock(id || null);
 
   const [game, setGame] = useState<LocalGame | null>(null);
   const [events, setEvents] = useState<StoredEvent[]>([]);
@@ -195,6 +200,7 @@ export default function GameSetupPage() {
 
   async function saveAndStart(): Promise<void> {
     if (!game || !lineups) return;
+    if (lock !== "owner") return;
 
     const nextRulesErrors = validateRules(rules, t);
     const homeErrors = lineupStartErrors(lineups.home, game.homeTeam, rules, t);
@@ -222,21 +228,21 @@ export default function GameSetupPage() {
         lineups: { home: lineups.home, away: lineups.away },
         rules,
       };
-      await store.putGame(updated);
-
       const lastSeq = events.reduce((max, entry) => Math.max(max, entry.localSeq), -1);
       const nextSeq = lastSeq + 1;
+      const built = !hasStart
+        ? buildStartEvents(updated, lineups, nextSeq)
+        : !hasLineups
+          ? buildLineupEvents(updated, lineups, nextSeq)
+          : [];
 
-      if (!hasStart) {
-        for (const event of buildStartEvents(updated, lineups, nextSeq)) {
-          await store.appendEvent(game.id, event);
-        }
-      } else if (!hasLineups) {
-        for (const event of buildLineupEvents(updated, lineups, nextSeq)) {
-          await store.appendEvent(game.id, event);
-        }
-      }
-
+      // One transaction: a crash never leaves a game with its lineups but
+      // without game.start, or the reverse.
+      await store.putGameAndAppendEvents(
+        updated,
+        clampOccurredAtBatch(orderStoredEvents(events), built),
+      );
+      cacheScoreGameRoutes(game.id);
       router.push(`/score/${game.id}/score`);
     } catch (caught) {
       setSaveError(apiErrorLabel(caught, t) ?? t("scorer.setup.saveError"));
@@ -275,6 +281,36 @@ export default function GameSetupPage() {
   const status = localGameStatusLabel(localGameStatus(game, events), t);
   const date = formatGameDate(game.scheduledStart, localeTag);
   const meta = [game.venue, date].filter(Boolean).join(" · ");
+
+  if (lock === "readOnly") {
+    return (
+      <ScorerShell
+        title={`${game.awayTeam} @ ${game.homeTeam}`}
+        subtitle={t("scorer.lock.title")}
+        backHref="/score"
+        gameId={game.id}
+        hideSync
+      >
+        <div
+          role="status"
+          className="border-l-4 border-gold bg-surface-low px-space-md py-space-md"
+        >
+          <p className="font-display text-headline-sm text-ink">
+            {t("scorer.lock.readOnly")}
+          </p>
+          <p className="mt-space-xs font-body text-body-md text-ink-muted">
+            {t("scorer.lock.hint")}
+          </p>
+          <Link
+            href="/score"
+            className="mt-space-md inline-flex min-h-12 items-center rounded-none border border-line-strong px-space-md font-label-caps text-label-caps uppercase text-ink hover:border-accent hover:text-accent"
+          >
+            {t("scorer.lock.backHome")}
+          </Link>
+        </div>
+      </ScorerShell>
+    );
+  }
 
   if (user && !hasScoringRole(memberships)) {
     return (
@@ -410,7 +446,7 @@ export default function GameSetupPage() {
           <button
             type="button"
             onClick={() => void saveAndStart()}
-            disabled={saving || rosterReasons.length > 0}
+            disabled={saving || lock !== "owner" || rosterReasons.length > 0}
             className="inline-flex min-h-12 w-full items-center justify-center rounded-none border border-accent bg-accent px-space-lg font-label-caps text-label-caps uppercase text-band-ink hover:bg-band disabled:opacity-60"
           >
             {saving ? t("scorer.setup.saving") : t("scorer.setup.saveAndStart")}

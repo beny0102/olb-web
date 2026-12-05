@@ -4,7 +4,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { ScoreSwStatus } from "@/components/score/sw-status";
 import { SessionBadge } from "./session-badge";
+import { StorageNotice } from "./storage-notice";
 import { SyncPill } from "./sync-pill";
 
 interface ScorerShellProps {
@@ -63,14 +65,16 @@ export function ScorerShell({
             </div>
             <div className="flex flex-wrap items-center justify-end gap-space-sm">
               {actions}
+              <ScoreSwStatus />
               <LocaleSwitcher />
               <SessionBadge />
             </div>
           </div>
         </header>
         {hideSync ? null : (
-          <div className="border-b border-line py-space-sm">
+          <div className="space-y-space-sm border-b border-line py-space-sm">
             <SyncPill gameId={gameId} />
+            {gameId ? <StorageNotice /> : null}
           </div>
         )}
         <div className="py-space-lg">{children}</div>

@@ -8,6 +8,7 @@ import { CourtesyRunnerSheet } from "@/components/scorer/courtesy-runner-sheet";
 import { useAuth } from "@/components/scorer/auth-provider";
 import { ReadOnlyPanel } from "@/components/scorer/read-only-panel";
 import { EjectionSheet, type EjectionSelection } from "@/components/scorer/ejection-sheet";
+import { FailedEventsPanel } from "@/components/scorer/failed-events-panel";
 import { OutcomePad } from "@/components/scorer/outcome-pad";
 import { PitchPad } from "@/components/scorer/pitch-pad";
 import { ProposalInbox } from "@/components/scorer/proposal-inbox";
@@ -47,8 +48,9 @@ import type { FinishReason } from "@/lib/scorer/finish";
 import { finishExplanation, finishMode, finishTitle } from "@/lib/scorer/finish";
 import type { ProposalPayload } from "@/lib/scorer/api";
 import { batterAt } from "@/lib/scorer/lineup";
+import { useGameLock } from "@/lib/scorer/game-lock";
 import { hasScoringRole } from "@/lib/scorer/roles";
-import { localStore } from "@/lib/scorer/store";
+import { cacheScoreGameRoutes } from "@/lib/score";
 import { uuid7 } from "@/lib/scorer/uuid7";
 import {
   courtesyRunnerOptions,
@@ -57,14 +59,10 @@ import {
 } from "@/lib/scorer/rules";
 import { outcome, type OutcomeCode } from "@/lib/scorer/scoring";
 import { useGame } from "@/lib/scorer/use-game";
-import type { StoredEvent } from "@/lib/scorer/types";
-import type { AnyEvent, GameState } from "@/lib/types";
+import { renumberStored } from "@/lib/scorer/db";
+import type { GameState } from "@/lib/types";
 
 type PitchCall = Extract<PitchPayload["call"], "B" | "C" | "S" | "F" | "T" | "H" | "I">;
-
-function renumber(events: readonly StoredEvent[]): AnyEvent[] {
-  return events.map(({ localSeq, event }) => ({ ...event, seq: localSeq }));
-}
 
 function isFinished(status: string): boolean {
   return status === "final" || status === "forfeit";
@@ -102,6 +100,10 @@ export default function ScorePage() {
   const id = typeof params.id === "string" ? params.id : params.id?.[0] ?? "";
   const router = useRouter();
   const { user, memberships } = useAuth();
+  const lock = useGameLock(id);
+  // During `checking` this tab has not proven ownership yet: treat it as
+  // read-only until the lock resolves so two tabs can never both write.
+  const locked = lock !== "owner";
 
   const {
     game,
@@ -112,8 +114,10 @@ export default function ScorePage() {
     error,
     hasSetup,
     pending,
+    failed,
     recovered,
     recoveryNote,
+    remoteNotice,
     battingLineup,
     fieldingLineup,
     batter,
@@ -121,10 +125,11 @@ export default function ScorePage() {
     plateAppearances,
     canUndo,
     append,
+    appendWithGame,
     undo,
     finish,
     reload,
-  } = useGame(id, t);
+  } = useGame(id, t, locked);
 
   const [showOutcomes, setShowOutcomes] = useState(false);
   const [showCourtesy, setShowCourtesy] = useState(false);
@@ -142,10 +147,15 @@ export default function ScorePage() {
     }
   }, [game, hasSetup, loading, router]);
 
+  const gameId = game?.id;
+  useEffect(() => {
+    if (gameId) cacheScoreGameRoutes(gameId);
+  }, [gameId]);
+
   const working = busy || acting;
   const rules = game?.rules ?? DEFAULT_RULES;
   const applied = useMemo(
-    () => renumber(events).filter(isKnownEvent),
+    () => renumberStored(events).filter(isKnownEvent),
     [events],
   );
   const playerNames = useMemo(() => {
@@ -377,7 +387,7 @@ export default function ScorePage() {
     setActing(true);
     try {
       const playerInId = selection.playerInId ?? uuid7();
-      const snapshot = await append(
+      const snapshot = await appendWithGame(
         substitution(id, 0, {
           team: selection.team,
           playerIn: playerInId,
@@ -387,36 +397,34 @@ export default function ScorePage() {
           reason: selection.reason,
           ...(selection.reason === "reentry" ? { reentry: true } : {}),
         }),
+        (current) => {
+          const sideLineup = current.lineups[selection.team];
+          if (!sideLineup) return current;
+          const players = sideLineup.players.map((player) =>
+            player.id === selection.playerOut.id
+              ? {
+                  ...player,
+                  id: playerInId,
+                  name: selection.playerInName,
+                  position: selection.position,
+                }
+              : player,
+          );
+          return {
+            ...current,
+            lineups: {
+              ...current.lineups,
+              [selection.team]: {
+                ...sideLineup,
+                players,
+                pitcherId:
+                  selection.position === "1" ? playerInId : sideLineup.pitcherId,
+              },
+            },
+          };
+        },
       );
       if (!snapshot) return;
-
-      const current = snapshot.game;
-      const sideLineup = current.lineups[selection.team];
-      if (sideLineup) {
-        const players = sideLineup.players.map((player) =>
-          player.id === selection.playerOut.id
-            ? {
-                ...player,
-                id: playerInId,
-                name: selection.playerInName,
-                position: selection.position,
-              }
-            : player,
-        );
-        await localStore().putGame({
-          ...current,
-          lineups: {
-            ...current.lineups,
-            [selection.team]: {
-              ...sideLineup,
-              players,
-              pitcherId:
-                selection.position === "1" ? playerInId : sideLineup.pitcherId,
-            },
-          },
-        });
-        await reload();
-      }
       setShowSubstitution(false);
     } finally {
       setActing(false);
@@ -525,6 +533,34 @@ export default function ScorePage() {
         <p className="border border-line bg-raised px-space-md py-space-md font-body text-body-md text-ink-muted">
           {t("scorer.score.noLineups")}
         </p>
+      </ScorerShell>
+    );
+  }
+
+  if (locked) {
+    return (
+      <ScorerShell
+        title={`${game.awayTeam} @ ${game.homeTeam}`}
+        subtitle={t("scorer.lock.title")}
+        backHref={`/score/${game.id}`}
+        backLabel={t("scorer.score.gameBack")}
+        gameId={game.id}
+        hideSync
+      >
+        <div
+          role="status"
+          className="border-l-4 border-gold bg-surface-low px-space-md py-space-md"
+        >
+          <p className="font-display text-headline-sm text-ink">
+            {t("scorer.lock.readOnly")}
+          </p>
+          <p className="mt-space-xs font-body text-body-md text-ink-muted">
+            {t("scorer.lock.hint")}
+          </p>
+          <Link href="/score" className={`${secondaryButton} mt-space-md`}>
+            {t("scorer.lock.backHome")}
+          </Link>
+        </div>
       </ScorerShell>
     );
   }
@@ -662,6 +698,19 @@ export default function ScorePage() {
             </div>
           ) : null}
 
+          {remoteNotice ? (
+            <div
+              role="status"
+              className="border-l-4 border-gold bg-surface-low px-space-sm py-space-sm font-body text-body-sm text-ink"
+            >
+              {t(
+                remoteNotice === "imported"
+                  ? "scorer.score.remoteImported"
+                  : "scorer.score.remoteBlocked",
+              )}
+            </div>
+          ) : null}
+
           {error ? (
             <p
               role="alert"
@@ -669,6 +718,13 @@ export default function ScorePage() {
             >
               {error}
             </p>
+          ) : null}
+
+          {failed > 0 ? (
+            <FailedEventsPanel
+              gameId={game.id}
+              onResolved={() => void reload()}
+            />
           ) : null}
 
           {finished ? (
