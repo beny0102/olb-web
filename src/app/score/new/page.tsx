@@ -1,10 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useI18n } from "@/components/i18n-provider";
+import { useAuth } from "@/components/scorer/auth-provider";
 import { ScorerShell } from "@/components/scorer/scorer-shell";
-import { ApiError, apiErrorLabel, createGame } from "@/lib/scorer/api";
+import {
+  ApiError,
+  apiErrorLabel,
+  createGame,
+  listOrganizations,
+  type Organization,
+} from "@/lib/scorer/api";
 import { DEFAULT_RULES } from "@/lib/scorer/rules";
 import { localStore } from "@/lib/scorer/store";
 
@@ -14,19 +21,73 @@ const FIELD_CLASS =
 const LABEL_CLASS =
   "block font-label-caps text-label-caps uppercase text-ink-muted";
 
+const SCORING_ROLES = ["org_admin", "competition_admin", "team_admin", "scorer"];
+
 export default function NewGamePage() {
   const { t } = useI18n();
+  const { memberships } = useAuth();
   const router = useRouter();
   const [homeTeam, setHomeTeam] = useState("");
   const [awayTeam, setAwayTeam] = useState("");
   const [scheduledStart, setScheduledStart] = useState("");
   const [venue, setVenue] = useState("");
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [organizationError, setOrganizationError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const scoringOrganizationIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const membership of memberships) {
+      if (
+        membership.scopeType === "organization" &&
+        SCORING_ROLES.includes(membership.role)
+      ) {
+        ids.add(membership.scopeId);
+      }
+    }
+    return [...ids];
+  }, [memberships]);
+  const needsOrganization = scoringOrganizationIds.length > 1;
+
+  useEffect(() => {
+    if (!needsOrganization) {
+      setOrganizations([]);
+      setOrganizationId("");
+      setOrganizationError(null);
+      return;
+    }
+    let cancelled = false;
+    listOrganizations()
+      .then((all) => {
+        if (cancelled) return;
+        const available = all.filter((organization) =>
+          scoringOrganizationIds.includes(organization.id),
+        );
+        setOrganizations(available);
+        setOrganizationError(
+          available.length === 0 ? t("scorer.newGame.organizationError") : null,
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setOrganizations([]);
+        setOrganizationError(t("scorer.newGame.organizationError"));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsOrganization, scoringOrganizationIds, t]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
+
+    if (needsOrganization && !organizationId) {
+      setError(t("scorer.newGame.organizationRequired"));
+      return;
+    }
 
     let start: string | null = null;
     if (scheduledStart) {
@@ -45,6 +106,7 @@ export default function NewGamePage() {
         awayTeam: awayTeam.trim(),
         scheduledStart: start,
         venue: venue.trim() || null,
+        organizationId: needsOrganization ? organizationId : undefined,
       });
       await localStore().putGame({
         id: game.id,
@@ -126,6 +188,31 @@ export default function NewGamePage() {
               className={FIELD_CLASS}
             />
           </label>
+
+          {needsOrganization ? (
+            <label className={LABEL_CLASS}>
+              {t("scorer.newGame.organization")}
+              <select
+                value={organizationId}
+                onChange={(event) => setOrganizationId(event.target.value)}
+                required
+                className={FIELD_CLASS}
+              >
+                <option value="">{t("scorer.newGame.organizationPlaceholder")}</option>
+                {organizations.map((organization) => (
+                  <option key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {organizationError ? (
+            <p role="alert" className="font-body text-body-sm text-accent">
+              {organizationError}
+            </p>
+          ) : null}
 
           {error ? (
             <p

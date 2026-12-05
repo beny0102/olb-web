@@ -27,10 +27,14 @@ const game: ApiGame = {
   lastSeq: 0,
 };
 
-function response(body: unknown, status = 200): Response {
+function response(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
   });
 }
 
@@ -79,6 +83,26 @@ describe("fetchJson", () => {
       name: "ApiError",
       status: 500,
       message: "El servidor tuvo un problema. Inténtalo de nuevo.",
+    });
+  });
+
+  it("explains the 403 of a legacy game without an organization", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchMock(() =>
+        response(
+          { message: "legacy game has no organization; organization admin required" },
+          403,
+        ),
+      ),
+    );
+
+    await expect(fetchJson(`/games/${game.id}/events`, { method: "POST" })).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      code: "legacy",
+      message:
+        "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
     });
   });
 
@@ -152,9 +176,10 @@ describe("game endpoints", () => {
     const mock = fetchMock(() => response([{ id: "event-1", seq: 5 }]));
     vi.stubGlobal("fetch", mock);
 
-    await expect(listGameEvents(game.id, 5)).resolves.toEqual([
-      { id: "event-1", seq: 5 },
-    ]);
+    await expect(listGameEvents(game.id, 5)).resolves.toEqual({
+      events: [{ id: "event-1", seq: 5 }],
+      projection: "full",
+    });
     expect(mock.mock.calls[0]?.[0]).toBe(
       `http://localhost:3001/games/${game.id}/events?fromSeq=5`,
     );
@@ -163,6 +188,21 @@ describe("game endpoints", () => {
     expect(mock.mock.calls[1]?.[0]).toBe(
       `http://localhost:3001/games/${game.id}/events?fromSeq=0`,
     );
+  });
+
+  it("reads the redacted projection header", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fetchMock(() =>
+        response([{ id: "event-1", seq: 5 }], 200, {
+          "x-olb-projection": "redacted",
+        }),
+      ),
+    );
+
+    await expect(listGameEvents(game.id)).resolves.toMatchObject({
+      projection: "redacted",
+    });
   });
 
   it("creates a game with POST and only the provided optional fields", async () => {
@@ -202,6 +242,24 @@ describe("game endpoints", () => {
     expect(JSON.parse(String(init.body))).toEqual({
       homeTeam: "Tiburones",
       awayTeam: "Marlins",
+    });
+  });
+
+  it("sends the selected organization when the caller has several", async () => {
+    const mock = fetchMock(() => response(game));
+    vi.stubGlobal("fetch", mock);
+
+    await createGame({
+      homeTeam: "Tiburones",
+      awayTeam: "Marlins",
+      organizationId: "0192f3a2-0100-7000-8000-0000000000aa",
+    });
+
+    const [, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      homeTeam: "Tiburones",
+      awayTeam: "Marlins",
+      organizationId: "0192f3a2-0100-7000-8000-0000000000aa",
     });
   });
 });

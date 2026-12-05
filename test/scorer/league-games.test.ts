@@ -77,6 +77,34 @@ describe("toRosterPlayer", () => {
       jersey: "7",
     });
   });
+
+  it("falls back to the public label and then the jersey, never empty", () => {
+    const masked = rosterEntry("0192f3a2-0100-7000-8000-000000000040", "P", {
+      firstName: "",
+      lastName: "",
+      namePublic: false,
+      displayName: "#40",
+    });
+    expect(toRosterPlayer(masked).name).toBe("#40");
+
+    const unnamed = rosterEntry("0192f3a2-0100-7000-8000-000000000041", "P", {
+      firstName: "",
+      lastName: "",
+      namePublic: false,
+      displayName: "",
+      jersey: "41",
+    });
+    expect(toRosterPlayer(unnamed).name).toBe("#41");
+
+    const bare = rosterEntry("0192f3a2-0100-7000-8000-000000000042", "P", {
+      firstName: "",
+      lastName: "",
+      namePublic: false,
+      displayName: "",
+      jersey: null,
+    });
+    expect(toRosterPlayer(bare).name).toBe("0192f3a2-0100-7000-8000-000000000042");
+  });
 });
 
 describe("leagueGameToLocalGame", () => {

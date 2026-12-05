@@ -142,7 +142,7 @@ describe("recoverGame", () => {
     const prepared = localGame();
     const events = serverEvents();
     prepareMock.mockResolvedValue(prepared);
-    eventsMock.mockResolvedValue(events);
+    eventsMock.mockResolvedValue({ events, projection: "full" });
 
     const result = await recoverGame(gameId, store);
 
@@ -164,7 +164,7 @@ describe("recoverGame", () => {
     const store = new MemoryGameStore();
     const events = serverEvents();
     prepareMock.mockResolvedValue(localGame());
-    eventsMock.mockResolvedValue(events);
+    eventsMock.mockResolvedValue({ events, projection: "full" });
 
     const first = await recoverGame(gameId, store);
     const second = await recoverGame(gameId, store);
@@ -182,7 +182,7 @@ describe("recoverGame", () => {
     await store.putGame(localGame());
     await store.importSyncedEvents(gameId, events.slice(0, 2));
     prepareMock.mockResolvedValue(localGame());
-    eventsMock.mockResolvedValue(events);
+    eventsMock.mockResolvedValue({ events, projection: "full" });
 
     const result = await recoverGame(gameId, store);
 
@@ -197,7 +197,7 @@ describe("recoverGame", () => {
     const pending = serverEventAt(0, "B");
     await store.appendEvent(gameId, pending);
     prepareMock.mockResolvedValue(local);
-    eventsMock.mockResolvedValue([serverEventAt(0, "S")]);
+    eventsMock.mockResolvedValue({ events: [serverEventAt(0, "S")], projection: "full" });
 
     const result = await recoverGame(gameId, store);
 
@@ -217,13 +217,45 @@ describe("recoverGame", () => {
     });
     await store.putGame(local);
     prepareMock.mockResolvedValue(localGame());
-    eventsMock.mockResolvedValue([]);
+    eventsMock.mockResolvedValue({ events: [], projection: "full" });
 
     const result = await recoverGame(gameId, store);
 
     expect(result.imported).toBe(0);
     expect(result.game.lineups.home).toEqual(sides.home);
     expect(result.game.lineups.away).toEqual(sides.away);
+  });
+
+  it("refuses a redacted log instead of saving it as the local scorebook", async () => {
+    const store = new MemoryGameStore();
+    const events = serverEvents();
+    prepareMock.mockResolvedValue(localGame());
+    eventsMock.mockResolvedValue({ events, projection: "redacted" });
+
+    await expect(recoverGame(gameId, store)).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      code: "forbidden",
+      message:
+        "No tienes acceso al texto de este juego; pide acceso a la liga antes de anotarlo.",
+    });
+    expect(await store.getGame(gameId)).toBeNull();
+    expect(await store.listEvents(gameId)).toHaveLength(0);
+  });
+
+  it("surfaces an expired session from the events endpoint", async () => {
+    const store = new MemoryGameStore();
+    prepareMock.mockResolvedValue(localGame());
+    eventsMock.mockRejectedValue(
+      new ApiError(401, "Tu sesión venció. Inicia sesión de nuevo.", "session"),
+    );
+
+    await expect(recoverGame(gameId, store)).rejects.toMatchObject({
+      name: "ApiError",
+      status: 401,
+      code: "session",
+    });
+    expect(await store.listEvents(gameId)).toHaveLength(0);
   });
 
   it("maps an unexpected API failure to a Spanish message", async () => {

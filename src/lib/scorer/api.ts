@@ -98,6 +98,7 @@ export interface RosterEntry {
 export interface TeamSeasonView {
   teamSeason: TeamSeason;
   roster: RosterEntry[];
+  identified: boolean;
 }
 
 export interface LeagueGameDetail {
@@ -108,11 +109,22 @@ export interface LeagueGameDetail {
 /** The projection `GET /games/:id/state` returns. */
 export type ApiState = GameState;
 
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface CreateGameInput {
   homeTeam: string;
   awayTeam: string;
   scheduledStart?: string | null;
   venue?: string | null;
+  organizationId?: string;
+}
+
+export function listOrganizations(): Promise<Organization[]> {
+  return fetchJson<Organization[]>("/organizations");
 }
 
 /** What a spotter may propose: a pitch call or the outcome of a ball in play. */
@@ -142,7 +154,8 @@ export type ApiErrorCode =
   | "request"
   | "timeout"
   | "network"
-  | "credentials";
+  | "credentials"
+  | "legacy";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -208,8 +221,26 @@ function notifyAuthExpired(): void {
   }
 }
 
+async function failureDetail(response: Response): Promise<string> {
+  try {
+    const text = await response.text();
+    if (!text) return "";
+    try {
+      const payload = JSON.parse(text) as { message?: unknown };
+      return typeof payload.message === "string" ? payload.message : "";
+    } catch {
+      return text;
+    }
+  } catch {
+    return "";
+  }
+}
+
 /** JSON over `fetch` with a timeout, an `ApiError` and Spanish messages. */
-export async function fetchJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function requestJson<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ data: T; response: Response }> {
   const token = getToken();
   let response: Response;
   try {
@@ -232,11 +263,26 @@ export async function fetchJson<T>(path: string, init: RequestInit = {}): Promis
 
   if (!response.ok) {
     if (response.status === 401) notifyAuthExpired();
+    const detail = await failureDetail(response);
+    if (
+      response.status === 403 &&
+      detail.toLowerCase().includes("legacy game has no organization")
+    ) {
+      throw new ApiError(
+        403,
+        "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
+        "legacy",
+      );
+    }
     const failure = messageForStatus(response.status);
     throw new ApiError(response.status, failure.message, failure.code);
   }
 
-  return (await response.json()) as T;
+  return { data: (await response.json()) as T, response };
+}
+
+export async function fetchJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return (await requestJson<T>(path, init)).data;
 }
 
 export interface LoginInput {
@@ -300,11 +346,30 @@ export function getBoxScore(id: string): Promise<GameBoxScore> {
   return fetchJson<GameBoxScore>(`/games/${encodeURIComponent(id)}/boxscore`);
 }
 
-/** The server log of one game, starting at `fromSeq` (inclusive). */
-export function listGameEvents(gameId: string, fromSeq = 0): Promise<Event[]> {
-  return fetchJson<Event[]>(
+export type EventProjection = "full" | "redacted";
+
+export interface GameEventsResult {
+  events: Event[];
+  projection: EventProjection;
+}
+
+/**
+ * The server log of one game, starting at `fromSeq` (inclusive). The
+ * `X-OLB-Projection` header says whether free text came back redacted; the
+ * scorer must not keep a redacted response as its local log.
+ */
+export async function listGameEvents(
+  gameId: string,
+  fromSeq = 0,
+): Promise<GameEventsResult> {
+  const { data, response } = await requestJson<Event[]>(
     `/games/${encodeURIComponent(gameId)}/events?fromSeq=${encodeURIComponent(String(fromSeq))}`,
   );
+  return {
+    events: data,
+    projection:
+      response.headers.get("x-olb-projection") === "redacted" ? "redacted" : "full",
+  };
 }
 
 export function createGame(input: CreateGameInput): Promise<ApiGame> {
@@ -314,6 +379,7 @@ export function createGame(input: CreateGameInput): Promise<ApiGame> {
   };
   if (input.scheduledStart) body.scheduledStart = input.scheduledStart;
   if (input.venue?.trim()) body.venue = input.venue.trim();
+  if (input.organizationId) body.organizationId = input.organizationId;
 
   return fetchJson<ApiGame>("/games", {
     method: "POST",
@@ -418,13 +484,14 @@ export function getLeagueGame(id: string): Promise<LeagueGameDetail> {
 
 /** The roster as the lineup editor and the local store keep it. */
 export function toRosterPlayer(entry: RosterEntry): RosterPlayer {
+  const fullName = `${entry.firstName} ${entry.lastName}`.trim();
+  const publicName = entry.displayName.trim();
+  const jersey = entry.jersey ?? "";
   return {
     id: entry.playerId,
-    name: entry.namePublic
-      ? `${entry.firstName} ${entry.lastName}`.trim()
-      : entry.displayName,
+    name: fullName || publicName || (jersey ? `#${jersey}` : entry.playerId),
     position: entry.primaryPosition ?? "",
-    jersey: entry.jersey ?? "",
+    jersey,
   };
 }
 

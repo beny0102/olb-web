@@ -47,6 +47,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.api.error.timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo.",
   "scorer.api.error.network": "No pudimos conectar con el servidor. Revisa tu conexión.",
   "scorer.api.error.credentials": "Correo o contraseña incorrectos.",
+  "scorer.api.error.legacy":
+    "Este juego antiguo no tiene organización. Un operador debe asignarla antes de anotar.",
 
   "scorer.session.logout": "Salir",
   "scorer.session.leaving": "Saliendo…",
@@ -120,6 +122,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.newGame.scheduledStart": "Fecha y hora (opcional)",
   "scorer.newGame.venue": "Sede (opcional)",
   "scorer.newGame.venuePlaceholder": "Ej. Estadio Centenario",
+  "scorer.newGame.organization": "Organización",
+  "scorer.newGame.organizationPlaceholder": "Elige una organización",
+  "scorer.newGame.organizationRequired": "Elige la organización del juego.",
+  "scorer.newGame.organizationError": "No pudimos cargar tus organizaciones.",
   "scorer.newGame.invalidDate": "La fecha y hora no son válidas.",
   "scorer.newGame.error": "No pudimos crear el juego. Inténtalo de nuevo.",
   "scorer.newGame.submitting": "Creando…",
@@ -402,6 +408,8 @@ export const scorerEs: MessageCatalog = {
   "scorer.lastPlay.runner.other": "Movimiento de corredor",
 
   "scorer.recovery.error": "No pudimos recuperar el juego del servidor.",
+  "scorer.recovery.redacted":
+    "No tienes acceso al texto de este juego; pide acceso a la liga antes de anotarlo.",
   "scorer.recovery.imported": "Juego recuperado del servidor: {count} {plays}",
   "scorer.recovery.plays.one": "jugada",
   "scorer.recovery.plays.other": "jugadas",
@@ -611,6 +619,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.api.error.timeout": "The server took too long to answer. Try again.",
   "scorer.api.error.network": "We could not reach the server. Check your connection.",
   "scorer.api.error.credentials": "Incorrect email or password.",
+  "scorer.api.error.legacy":
+    "This legacy game has no organization. An operator must assign one before scoring.",
 
   "scorer.session.logout": "Sign out",
   "scorer.session.leaving": "Signing out…",
@@ -681,6 +691,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.newGame.scheduledStart": "Date and time (optional)",
   "scorer.newGame.venue": "Venue (optional)",
   "scorer.newGame.venuePlaceholder": "E.g. Estadio Centenario",
+  "scorer.newGame.organization": "Organization",
+  "scorer.newGame.organizationPlaceholder": "Choose an organization",
+  "scorer.newGame.organizationRequired": "Choose the organization for the game.",
+  "scorer.newGame.organizationError": "We could not load your organizations.",
   "scorer.newGame.invalidDate": "The date and time are not valid.",
   "scorer.newGame.error": "We could not create the game. Try again.",
   "scorer.newGame.submitting": "Creating…",
@@ -957,6 +971,8 @@ export const scorerEn: MessageCatalog = {
   "scorer.lastPlay.runner.other": "Runner movement",
 
   "scorer.recovery.error": "We could not recover the game from the server.",
+  "scorer.recovery.redacted":
+    "You do not have access to this game's text; ask for league access before scoring it.",
   "scorer.recovery.imported": "Game recovered from the server: {count} {plays}",
   "scorer.recovery.plays.one": "play",
   "scorer.recovery.plays.other": "plays",

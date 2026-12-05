@@ -96,15 +96,27 @@ export async function recoverGame(
   let game: LocalGame = local
     ? { ...prepared, lineups: local.lineups }
     : prepared;
-  await store.putGame(game);
 
   let remote: Event[];
   try {
-    remote = await listGameEvents(gameId, 0);
+    const result = await listGameEvents(gameId, 0);
+    if (result.projection !== "full") {
+      throw new ApiError(
+        403,
+        localized(
+          t,
+          "scorer.recovery.redacted",
+          "No tienes acceso al texto de este juego; pide acceso a la liga antes de anotarlo.",
+        ),
+        "forbidden",
+      );
+    }
+    remote = result.events;
   } catch (caught) {
     throw recoveryError(caught, t);
   }
 
+  await store.putGame(game);
   const imported = await store.importSyncedEvents(gameId, remote);
 
   const stored = (await store.listEvents(gameId)).map((entry) => entry.event);
