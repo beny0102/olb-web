@@ -48,10 +48,8 @@ jobs:
       - working-directory: olb-web
         run: npm audit --omit=dev --audit-level=high
 
-      # Switch to `false` once `npm run lint` reports zero on this branch.
       - working-directory: olb-web
         run: npm run lint
-        continue-on-error: true
 
       - working-directory: olb-web
         run: npm run typecheck

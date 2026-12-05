@@ -298,7 +298,7 @@ describe("users API client", () => {
   });
 
   it("lists, adds and removes memberships", async () => {
-    const fetchMock = mockFetch((url, init) => {
+    const fetchMock = mockFetch((_url, init) => {
       if (init.method === "DELETE") return jsonResponse(200, { deleted: true });
       if (init.method === "POST") {
         return jsonResponse(201, {
