@@ -22,5 +22,5 @@ Both families are licensed under the SIL Open Font License 1.1. The full
 licence texts are `OFL-barlow-condensed.txt` and `OFL-hanken-grotesk.txt` in
 this directory.
 
-`src/app/layout.tsx` loads them with `next/font/local`, so no request is made
-to `fonts.googleapis.com` or `fonts.gstatic.com` at build or runtime.
+`src/app/layout.tsx` loads them with `next/font/local`, so the build and the
+rendered page make no external font request.
