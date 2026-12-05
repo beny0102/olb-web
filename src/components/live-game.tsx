@@ -9,7 +9,7 @@ import { PitchViewer } from "@/components/pitch-viewer";
 import { Scoreboard } from "@/components/scoreboard";
 import {
   clientBoxScore,
-  clientEvents,
+  clientEventRange,
   clientState,
   gameStreamUrl,
 } from "@/lib/client-api";
@@ -19,6 +19,7 @@ import {
   mergeEvents,
   parseStreamMessage,
   shouldApplyState,
+  SseConnection,
   streamCursor,
 } from "@/lib/live-stream";
 import { isKnownEvent } from "@/lib/scorer/event";
@@ -145,11 +146,13 @@ export function LiveGame({
     if (demo) return;
 
     let cancelled = false;
-    let source: EventSource | null = null;
-    let timer: number | null = null;
-    let retryTimer: number | null = null;
+    let stream: SseConnection | null = null;
+    let streamOpen = false;
+    let pollTimer: number | null = null;
+    let syncTimer: number | null = null;
     let polling = false;
     let eventsLoading = false;
+    let syncPending = false;
 
     const loadBoxScore = async () => {
       try {
@@ -160,34 +163,63 @@ export function LiveGame({
       }
     };
 
-    const syncEvents = async () => {
-      if (cancelled || eventsLoading) return;
+    const stopPolling = () => {
+      polling = false;
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const scheduleSync = (delayMs: number) => {
+      if (cancelled) return;
+      if (syncTimer !== null) window.clearTimeout(syncTimer);
+      syncTimer = window.setTimeout(() => {
+        syncTimer = null;
+        void syncEvents();
+      }, delayMs);
+    };
+
+    const syncEvents = async (): Promise<void> => {
+      if (cancelled) return;
+      if (eventsLoading) {
+        syncPending = true;
+        return;
+      }
       const target = lastSeq.current;
       if (target <= eventsSeq.current) return;
 
       eventsLoading = true;
-      if (retryTimer !== null) {
-        window.clearTimeout(retryTimer);
-        retryTimer = null;
+      if (syncTimer !== null) {
+        window.clearTimeout(syncTimer);
+        syncTimer = null;
       }
 
       try {
-        const fresh = await clientEvents(game.id, eventsSeq.current + 1);
+        // Pages stop on a short page. The cursor only advances to the highest
+        // seq actually received, so a truncated response cannot skip events.
+        const page = await clientEventRange(game.id, eventsSeq.current + 1);
         if (cancelled) return;
-        if (fresh.length > 0) setEvents((previous) => mergeEvents(previous, fresh));
-        eventsSeq.current = Math.max(eventsSeq.current, target);
+        if (page.events.length > 0) {
+          setEvents((previous) => mergeEvents(previous, page.events));
+        }
+        if (page.cursor !== null) {
+          eventsSeq.current = Math.max(eventsSeq.current, page.cursor);
+        }
+        if (page.more) {
+          syncPending = true;
+        }
       } catch {
         // Keep the cursor behind so the retry re-reads the missed range.
-        if (!cancelled) {
-          retryTimer = window.setTimeout(() => {
-            retryTimer = null;
-            void syncEvents();
-          }, 3000);
-        }
+        scheduleSync(3000);
       } finally {
         eventsLoading = false;
-        if (!cancelled && retryTimer === null && lastSeq.current > eventsSeq.current) {
-          void syncEvents();
+        if (cancelled) return;
+        if (syncPending) {
+          syncPending = false;
+          scheduleSync(0);
+        } else if (syncTimer === null && lastSeq.current > eventsSeq.current) {
+          scheduleSync(1000);
         }
       }
     };
@@ -205,7 +237,9 @@ export function LiveGame({
       lastSeq.current = cursor;
       status.current = next.status;
       setState(withDomainState(next));
-      setConnection(channel);
+      // A poll that was already in flight when the stream opened must not
+      // downgrade the badge back to "polling".
+      if (!(channel === "polling" && streamOpen)) setConnection(channel);
 
       void syncEvents();
       if (advanced || next.status !== previousStatus) void loadBoxScore();
@@ -217,46 +251,62 @@ export function LiveGame({
         const snapshot = await clientState(game.id);
         if (!cancelled) applyState(snapshot, "polling", snapshot.lastSeq);
       } catch {
-        if (!cancelled) setConnection("offline");
+        if (!cancelled && !streamOpen) setConnection("offline");
       }
     };
 
     const startPolling = () => {
       if (polling || cancelled) return;
       polling = true;
-      setConnection("polling");
+      if (!streamOpen) setConnection("polling");
       void poll();
-      timer = window.setInterval(poll, 3000);
+      pollTimer = window.setInterval(poll, 3000);
     };
 
     const startStream = () => {
-      source = new EventSource(gameStreamUrl(game.id));
-      source.onopen = () => {
-        if (!cancelled) setConnection("stream");
-      };
-      source.onmessage = (message) => {
-        if (cancelled) return;
-        const parsed = parseStreamMessage(message.data);
-        // Stream frames use the contract wire shape; the additive domain
-        // fields are filled by `withDomainState` before rendering.
-        if (parsed) applyState(parsed.state as unknown as GameState, "stream", streamCursor(parsed));
-      };
-      source.onerror = () => {
-        if (cancelled) return;
-        source?.close();
-        source = null;
-        startPolling();
-      };
+      stream = new SseConnection({
+        url: gameStreamUrl(game.id),
+        createSource: (url) => new EventSource(url),
+        onOpen: () => {
+          if (cancelled) return;
+          streamOpen = true;
+          stopPolling();
+          setConnection("stream");
+        },
+        onMessage: (data) => {
+          if (cancelled) return;
+          const parsed = parseStreamMessage(data);
+          // Stream frames use the contract wire shape; the additive domain
+          // fields are filled by `withDomainState` before rendering.
+          if (parsed) {
+            applyState(parsed.state as unknown as GameState, "stream", streamCursor(parsed));
+          }
+        },
+        onError: () => {
+          if (cancelled) return;
+          streamOpen = false;
+          startPolling();
+        },
+      });
+      stream.start();
     };
+
+    const onVisibility = () => {
+      if (cancelled) return;
+      stream?.handleVisibility();
+      if (!document.hidden && !streamOpen) void poll();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     startStream();
     void syncEvents();
 
     return () => {
       cancelled = true;
-      source?.close();
-      if (timer !== null) window.clearInterval(timer);
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stream?.stop();
+      stopPolling();
+      if (syncTimer !== null) window.clearTimeout(syncTimer);
     };
   }, [game.id, demo]);
 

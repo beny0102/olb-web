@@ -1,10 +1,14 @@
 import { initialState } from "@olb/contract/domain";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   mergeEvents,
   parseStreamMessage,
+  readEventPages,
   shouldApplyState,
+  SseConnection,
+  sseRetryDelay,
   streamCursor,
+  type EventSourceLike,
 } from "@/lib/live-stream";
 import type { AnyEvent, Event, GameState } from "@/lib/types";
 
@@ -90,6 +94,245 @@ describe("shouldApplyState", () => {
     expect(shouldApplyState(7, 7)).toBe(true);
     expect(shouldApplyState(8, 7)).toBe(false);
     expect(shouldApplyState(6, 7)).toBe(true);
+  });
+});
+
+describe("readEventPages", () => {
+  const page = (...seqs: number[]) => seqs.map((seq) => note(`e${seq}`, seq));
+
+  it("never moves the cursor past an event that was not received", async () => {
+    const calls: Array<[number, number]> = [];
+    const result = await readEventPages(
+      1,
+      async (fromSeq, limit) => {
+        calls.push([fromSeq, limit]);
+        return fromSeq === 1 ? page(1, 2) : page(3);
+      },
+      { pageSize: 2 },
+    );
+
+    expect(calls).toEqual([
+      [1, 2],
+      [3, 2],
+    ]);
+    expect(result.events.map((event) => event.seq)).toEqual([1, 2, 3]);
+    expect(result.cursor).toBe(3);
+    expect(result.more).toBe(false);
+  });
+
+  it("fetches the next page immediately when the page is full", async () => {
+    const calls: number[] = [];
+    const result = await readEventPages(
+      5,
+      async (fromSeq) => {
+        calls.push(fromSeq);
+        if (fromSeq === 5) return page(5, 6);
+        if (fromSeq === 7) return page(7, 8);
+        return page(9);
+      },
+      { pageSize: 2 },
+    );
+
+    expect(calls).toEqual([5, 7, 9]);
+    expect(result.cursor).toBe(9);
+    expect(result.more).toBe(false);
+  });
+
+  it("reports more when the page cap ends on a full page", async () => {
+    const result = await readEventPages(1, async (fromSeq) => page(fromSeq), {
+      pageSize: 1,
+      maxPages: 2,
+    });
+
+    expect(result.events.map((event) => event.seq)).toEqual([1, 2]);
+    expect(result.cursor).toBe(2);
+    expect(result.more).toBe(true);
+  });
+
+  it("stops when the server repeats a range instead of spinning", async () => {
+    let calls = 0;
+    const result = await readEventPages(
+      1,
+      async () => {
+        calls += 1;
+        return page(1);
+      },
+      { pageSize: 1, maxPages: 3 },
+    );
+
+    expect(calls).toBe(2);
+    expect(result.cursor).toBe(1);
+    expect(result.more).toBe(false);
+  });
+
+  it("returns a null cursor for an empty range", async () => {
+    const result = await readEventPages(4, async () => []);
+    expect(result).toEqual({ events: [], cursor: null, more: false });
+  });
+});
+
+describe("sseRetryDelay", () => {
+  it("backs off exponentially and caps the wait", () => {
+    expect(sseRetryDelay(0)).toBe(3_000);
+    expect(sseRetryDelay(1)).toBe(6_000);
+    expect(sseRetryDelay(2)).toBe(12_000);
+    expect(sseRetryDelay(9)).toBe(30_000);
+  });
+
+  it("honours Retry-After without exceeding the cap", () => {
+    expect(sseRetryDelay(0, 1)).toBe(3_000);
+    expect(sseRetryDelay(0, 10)).toBe(10_000);
+    expect(sseRetryDelay(0, 600)).toBe(30_000);
+  });
+});
+
+type DomEvent = Parameters<NonNullable<EventSourceLike["onopen"]>>[0];
+
+class FakeSource implements EventSourceLike {
+  onopen: EventSourceLike["onopen"] = null;
+  onmessage: EventSourceLike["onmessage"] = null;
+  onerror: EventSourceLike["onerror"] = null;
+  closed = false;
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+function sseHarness() {
+  vi.useFakeTimers();
+  const sources: FakeSource[] = [];
+  let hidden = false;
+  const onOpen = vi.fn();
+  const onError = vi.fn();
+  const onMessage = vi.fn();
+  const connection = new SseConnection({
+    url: "/games/g/stream",
+    createSource: () => {
+      const source = new FakeSource();
+      sources.push(source);
+      return source;
+    },
+    onOpen,
+    onMessage,
+    onError,
+    isHidden: () => hidden,
+    timers: {
+      setTimeout: (callback, ms) =>
+        setTimeout(callback, ms) as unknown as number,
+      clearTimeout: (handle) =>
+        clearTimeout(handle as unknown as ReturnType<typeof setTimeout>),
+    },
+  });
+
+  return {
+    connection,
+    sources,
+    onOpen,
+    onError,
+    onMessage,
+    hide: () => {
+      hidden = true;
+    },
+    show: () => {
+      hidden = false;
+    },
+  };
+}
+
+describe("SseConnection", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("polls on error and reconnects with exponential backoff, then stops on open", () => {
+    const harness = sseHarness();
+    harness.connection.start();
+    expect(harness.sources).toHaveLength(1);
+
+    const first = harness.sources[0]!;
+    first.onerror?.({} as DomEvent);
+    expect(first.closed).toBe(true);
+    expect(harness.onError).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(2_999);
+    expect(harness.sources).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(harness.sources).toHaveLength(2);
+
+    const second = harness.sources[1]!;
+    second.onerror?.({} as DomEvent);
+    vi.advanceTimersByTime(5_999);
+    expect(harness.sources).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(harness.sources).toHaveLength(3);
+
+    const third = harness.sources[2]!;
+    third.onopen?.({} as DomEvent);
+    expect(harness.onOpen).toHaveBeenCalledTimes(1);
+
+    third.onerror?.({} as DomEvent);
+    vi.advanceTimersByTime(2_999);
+    expect(harness.sources).toHaveLength(3);
+    vi.advanceTimersByTime(1);
+    expect(harness.sources).toHaveLength(4);
+    harness.connection.stop();
+  });
+
+  it("honours an observable Retry-After on 429", () => {
+    const harness = sseHarness();
+    harness.connection.start();
+
+    harness.sources[0]!.onerror?.({ retryAfterSeconds: 10 } as unknown as DomEvent);
+    vi.advanceTimersByTime(9_999);
+    expect(harness.sources).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(harness.sources).toHaveLength(2);
+    harness.connection.stop();
+  });
+
+  it("pauses retries while hidden and resumes on visibility", () => {
+    const harness = sseHarness();
+    harness.connection.start();
+
+    harness.hide();
+    harness.sources[0]!.onerror?.({} as DomEvent);
+    vi.advanceTimersByTime(30_000);
+    expect(harness.sources).toHaveLength(1);
+
+    harness.show();
+    harness.connection.handleVisibility();
+    expect(harness.sources).toHaveLength(2);
+    harness.connection.stop();
+  });
+
+  it("does not connect from a timer that fires while hidden", () => {
+    const harness = sseHarness();
+    harness.connection.start();
+
+    harness.sources[0]!.onerror?.({} as DomEvent);
+    harness.hide();
+    vi.advanceTimersByTime(3_000);
+    expect(harness.sources).toHaveLength(1);
+
+    harness.show();
+    harness.connection.handleVisibility();
+    expect(harness.sources).toHaveLength(2);
+    harness.connection.stop();
+  });
+
+  it("ignores stale source events and stops cleanly", () => {
+    const harness = sseHarness();
+    harness.connection.start();
+    const first = harness.sources[0]!;
+    harness.connection.stop();
+    expect(first.closed).toBe(true);
+
+    first.onopen?.({} as DomEvent);
+    first.onmessage?.({ data: "{}" } as MessageEvent);
+    expect(harness.onOpen).not.toHaveBeenCalled();
+    expect(harness.onMessage).not.toHaveBeenCalled();
+    expect(harness.sources).toHaveLength(1);
   });
 });
 
