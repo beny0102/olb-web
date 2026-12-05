@@ -155,6 +155,9 @@ export async function PortalFeaturedGame({ entry }: { entry: PortalGame | null }
   const play = lastBallInPlay(entry);
   const event = lastEvent(entry);
   const summary = isSummaryGame(entry);
+  const headline = gameHeadline(entry, t);
+  const privateHeadline =
+    play?.type === "ball_in_play" && isRedactedText(play.payload.description);
 
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 py-8 md:px-8">
@@ -194,8 +197,12 @@ export async function PortalFeaturedGame({ entry }: { entry: PortalGame | null }
                   {entry.game.awayTeam} vs {entry.game.homeTeam}
                 </span>
               </div>
-              <h1 className="max-w-3xl font-display text-headline-lg-mobile uppercase sm:text-headline-lg">
-                {gameHeadline(entry, t)}
+              <h1
+                className={`max-w-3xl font-display text-headline-lg-mobile uppercase sm:text-headline-lg ${
+                  privateHeadline ? "text-band-muted" : ""
+                }`}
+              >
+                {headline}
               </h1>
             </div>
           </div>
