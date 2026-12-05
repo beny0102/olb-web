@@ -359,17 +359,14 @@ export function PublicPreview({
         : t("scorer.preview.offline");
 
   useEffect(() => {
-    if (tab !== "breakdown") return;
-    if (!online) {
-      setBox(null);
-      setBoxState("error");
-      return;
-    }
+    if (tab !== "breakdown" || !online) return;
 
     let cancelled = false;
-    setBoxState("loading");
-
-    getBoxScore(gameId)
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) setBoxState("loading");
+        return getBoxScore(gameId);
+      })
       .then((next) => {
         if (cancelled) return;
         setBox(next);
@@ -467,7 +464,7 @@ export function PublicPreview({
           awayTeam={awayTeam}
           homeTeam={homeTeam}
           box={box}
-          boxState={boxState}
+          boxState={online ? boxState : "error"}
         />
       )}
     </section>

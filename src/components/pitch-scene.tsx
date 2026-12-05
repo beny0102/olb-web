@@ -95,7 +95,6 @@ function Field() {
 
 function PitchPath({ samples, replayKey }: { samples: PitchSample[]; replayKey: number }) {
   const ball = useRef<THREE.Mesh>(null);
-  const trail = useRef<THREE.Line>(null);
   const progress = useRef(0);
   const reducedMotion = useRef(false);
 

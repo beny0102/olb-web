@@ -55,6 +55,13 @@ export default function VerifierPage() {
     return apiErrorLabel(caught, t) ?? t("scorer.verify.sendError");
   }
 
+  function retry(): void {
+    setLoading(true);
+    setNotFound(false);
+    setError(null);
+    setAttempt((current) => current + 1);
+  }
+
   useEffect(() => {
     return () => {
       if (sentTimer.current !== null) window.clearTimeout(sentTimer.current);
@@ -62,17 +69,9 @@ export default function VerifierPage() {
   }, []);
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      setNotFound(true);
-      return;
-    }
+    if (!id) return;
 
     let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    setError(null);
-
     void (async () => {
       try {
         const [remote, projection] = await Promise.all([getGame(id), getGameState(id)]);
@@ -183,7 +182,7 @@ export default function VerifierPage() {
             <button
               type="button"
               className={primaryButton}
-              onClick={() => setAttempt((current) => current + 1)}
+              onClick={retry}
             >
               {t("common.retry")}
             </button>
@@ -212,7 +211,7 @@ export default function VerifierPage() {
             <button
               type="button"
               className={primaryButton}
-              onClick={() => setAttempt((current) => current + 1)}
+              onClick={retry}
             >
               {t("common.retry")}
             </button>

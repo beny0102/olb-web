@@ -10,7 +10,6 @@ import { AdminApiError, adminApiBase, login } from "@/lib/admin-api";
 import { PASSWORD_MAX_LENGTH } from "@/lib/password-policy";
 import {
   SETUP_PASSWORD_MIN_LENGTH,
-  setupErrorMessage,
   setupStatus,
   slugify,
   submitSetup,

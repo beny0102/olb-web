@@ -569,7 +569,10 @@ export async function appendEvent(
   gameId: string,
   event: AnyEvent,
 ): Promise<AnyEvent> {
-  const { seq: _seq, recordedAt: _recordedAt, contract: _contract, ...body } = event;
+  const body: Record<string, unknown> = { ...event };
+  delete body.seq;
+  delete body.recordedAt;
+  delete body.contract;
   const data = await fetchJson<unknown>(`/games/${encodeURIComponent(gameId)}/events`, {
     method: "POST",
     body: JSON.stringify(body),

@@ -147,10 +147,12 @@ export function useGame(gameId: string, t?: Translate, locked = false) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setRecovered(0);
 
     void (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      setLoading(true);
+      setRecovered(0);
       let recoveryError: string | null = null;
 
       try {
