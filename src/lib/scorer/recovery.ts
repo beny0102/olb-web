@@ -1,3 +1,4 @@
+import { rulesFor } from "@olb/contract/domain";
 import { type AnyEvent, isKnownEvent } from "./event";
 import type { Translate } from "@/lib/i18n/types";
 import {
@@ -114,6 +115,13 @@ export async function recoverGame(
     remote = result.events;
   } catch (caught) {
     throw recoveryError(caught, t);
+  }
+
+  // The log is authoritative for a started game: a legacy or scheduled game
+  // may have been prepared with default rules while `game.start` carries the
+  // rules it was actually played under.
+  if (remote.some((event) => isKnownEvent(event) && event.type === "game.start")) {
+    game = { ...game, rules: rulesFor(remote) };
   }
 
   await store.putGame(game);

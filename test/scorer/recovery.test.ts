@@ -209,6 +209,24 @@ describe("recoverGame", () => {
     ]);
   });
 
+  it("derives rules from game.start instead of the prepared defaults", async () => {
+    const store = new MemoryGameStore();
+    const sides = lineups();
+    const custom = { ...DEFAULT_RULES, pitchLimit: 42 };
+    const events = buildStartEvents(
+      localGame({ rules: custom }),
+      { home: sides.home!, away: sides.away! },
+      0,
+    );
+    prepareMock.mockResolvedValue(localGame());
+    eventsMock.mockResolvedValue({ events, projection: "full" });
+
+    const result = await recoverGame(gameId, store);
+
+    expect(result.game.rules.pitchLimit).toBe(42);
+    expect((await store.getGame(gameId))?.rules.pitchLimit).toBe(42);
+  });
+
   it("keeps a local lineup that is already saved", async () => {
     const store = new MemoryGameStore();
     const sides = lineups();

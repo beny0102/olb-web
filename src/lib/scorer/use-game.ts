@@ -11,13 +11,14 @@ import {
 import type { Event } from "@olb/contract/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Translate } from "@/lib/i18n/types";
-import { foldStored } from "./db";
-import { type AnyEvent } from "./event";
+import { clampOccurredAt } from "./clock";
+import { foldStored, orderStoredEvents, renumberStored } from "./db";
 import { gameEnd, voidEvent } from "./events";
 import type { FinishReason } from "./finish";
 import { fielderAt } from "./lineup";
 import { localized, pluralKey } from "./messages";
 import { recoverGame } from "./recovery";
+import { checkRemoteActivity, remoteAheadOfLog } from "./remote";
 import { localStore } from "./store";
 import { syncGame } from "./sync";
 import type { Lineup, LocalGame, StoredEvent } from "./types";
@@ -27,11 +28,10 @@ export interface GameSnapshot {
   events: StoredEvent[];
   state: GameState;
   pending: number;
+  failed: number;
 }
 
-function renumber(events: readonly StoredEvent[]): AnyEvent[] {
-  return events.map(({ localSeq, event }) => ({ ...event, seq: localSeq }));
-}
+export type RemoteNotice = "imported" | "blocked" | null;
 
 function messageFor(caught: unknown, t?: Translate): string {
   if (caught instanceof Error && caught.message.trim() !== "") {
@@ -51,23 +51,29 @@ async function readSnapshot(gameId: string): Promise<GameSnapshot | null> {
 
   const events = await store.listEvents(gameId);
   const pending = (await store.pendingEvents(gameId)).length;
-  return { game, events, state: foldStored(events), pending };
+  const failed = (await store.failedEvents(gameId)).length;
+  return { game, events, state: foldStored(events), pending, failed };
 }
 
 /**
  * The live game the scoring screen works from. Every write goes to the local
  * append-only log first; the projection is always re-folded from IndexedDB,
  * so a reload and a fresh tap see the same state.
+ *
+ * `locked` keeps a second tab read-only: the hook still reads and renders the
+ * log but refuses every write.
  */
-export function useGame(gameId: string, t?: Translate) {
+export function useGame(gameId: string, t?: Translate, locked = false) {
   const [game, setGame] = useState<LocalGame | null>(null);
   const [events, setEvents] = useState<StoredEvent[]>([]);
   const [state, setState] = useState<GameState | null>(null);
   const [pending, setPending] = useState(0);
+  const [failed, setFailed] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recovered, setRecovered] = useState(0);
+  const [remoteNotice, setRemoteNotice] = useState<RemoteNotice>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -83,6 +89,7 @@ export function useGame(gameId: string, t?: Translate) {
     setEvents(snapshot.events);
     setState(snapshot.state);
     setPending(snapshot.pending);
+    setFailed(snapshot.failed);
   }, []);
 
   const reload = useCallback(async (): Promise<GameSnapshot | null> => {
@@ -98,9 +105,45 @@ export function useGame(gameId: string, t?: Translate) {
     const handleSync = () => {
       void reload();
     };
+    const handleClear = () => {
+      void reload();
+    };
     window.addEventListener("olb-sync-complete", handleSync);
-    return () => window.removeEventListener("olb-sync-complete", handleSync);
+    window.addEventListener("olb-local-data-cleared", handleClear);
+    return () => {
+      window.removeEventListener("olb-sync-complete", handleSync);
+      window.removeEventListener("olb-local-data-cleared", handleClear);
+    };
   }, [reload]);
+
+  const pullRemote = useCallback(async (): Promise<void> => {
+    if (!gameId || locked) return;
+    const result = await checkRemoteActivity(localStore(), gameId).catch(
+      () => null,
+    );
+    if (!result) return;
+    if (result.imported > 0) {
+      setRecovered((current) => current + result.imported);
+      setRemoteNotice("imported");
+      await reload();
+    } else if (result.blocked) {
+      setRemoteNotice("blocked");
+    }
+  }, [gameId, locked, reload]);
+
+  // Another device may be scoring the same game. A focus/online check pulls
+  // its events when the outbox is empty; offline it is a no-op.
+  useEffect(() => {
+    if (!gameId || locked) return;
+    const onFocus = () => void pullRemote();
+    const onOnline = () => void pullRemote();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [gameId, locked, pullRemote]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +191,7 @@ export function useGame(gameId: string, t?: Translate) {
         }
         commit(snapshot);
         setError(recoveryError);
+        if (snapshot.pending === 0) void pullRemote();
       } catch {
         if (!cancelled) {
           setError(
@@ -166,19 +210,49 @@ export function useGame(gameId: string, t?: Translate) {
     return () => {
       cancelled = true;
     };
-  }, [commit, gameId, t]);
+  }, [commit, gameId, pullRemote, t]);
 
-  const append = useCallback(
-    async (event: Event): Promise<GameSnapshot | null> => {
+  const write = useCallback(
+    async (
+      event: Event,
+      updateGame?: (game: LocalGame) => LocalGame,
+    ): Promise<GameSnapshot | null> => {
       if (!gameId) return null;
+      if (locked) {
+        setError(
+          localized(
+            t,
+            "scorer.lock.readOnly",
+            "Otra pestaña está anotando este juego. Esta pestaña es de solo lectura.",
+          ),
+        );
+        return null;
+      }
       setBusy(true);
       setError(null);
 
       try {
         const store = localStore();
-        const current = await store.listEvents(gameId);
-        const next = current.reduce((max, entry) => Math.max(max, entry.localSeq), -1) + 1;
-        const parsed = parseEvent({ ...event, seq: next });
+        let current = await store.listEvents(gameId);
+
+        // Known server gap: another device scored and this tab has no outbox.
+        // Pull before appending; offline or a failed check falls through to
+        // local scoring.
+        const meta = await store.getSyncMeta(gameId);
+        const hasPending = current.some((entry) => entry.status === "pending");
+        if (!hasPending && remoteAheadOfLog(current, meta)) {
+          await pullRemote();
+          current = await store.listEvents(gameId);
+        }
+
+        const next =
+          current.reduce((max, entry) => Math.max(max, entry.localSeq), -1) + 1;
+        // Clamp against fold order, not insertion order: imported remote
+        // events can arrive after later local entries.
+        const parsed = clampOccurredAt(
+          orderStoredEvents(current),
+          parseEvent({ ...event, seq: next }),
+        );
         const currentState = foldStored(current);
         const check = validateEvent(currentState, parsed);
         if (!check.ok) {
@@ -190,7 +264,15 @@ export function useGame(gameId: string, t?: Translate) {
             ),
           );
         }
-        await store.appendEvent(gameId, parsed);
+
+        if (updateGame) {
+          const game = await store.getGame(gameId);
+          if (!game) throw new Error("Game not found");
+          await store.putGameAndAppendEvents(updateGame(game), [parsed]);
+        } else {
+          await store.appendEvent(gameId, parsed);
+        }
+
         const snapshot = await readSnapshot(gameId);
         if (snapshot) {
           commit(snapshot);
@@ -206,7 +288,22 @@ export function useGame(gameId: string, t?: Translate) {
         if (mounted.current) setBusy(false);
       }
     },
-    [commit, gameId, t],
+    [commit, gameId, locked, pullRemote, t],
+  );
+
+  const append = useCallback(
+    (event: Event) => write(event),
+    [write],
+  );
+
+  /**
+   * Appends a play and updates the game record (lineups, for example) in the
+   * same IndexedDB transaction. The UI never observes one without the other.
+   */
+  const appendWithGame = useCallback(
+    (event: Event, updateGame: (game: LocalGame) => LocalGame) =>
+      write(event, updateGame),
+    [write],
   );
 
   const undo = useCallback(async (): Promise<GameSnapshot | null> => {
@@ -214,7 +311,7 @@ export function useGame(gameId: string, t?: Translate) {
     try {
       const store = localStore();
       const current = await store.listEvents(gameId);
-      const targets = undoTargets(renumber(current));
+      const targets = undoTargets(renumberStored(current));
       if (targets.length === 0) return null;
 
       let snapshot: GameSnapshot | null = null;
@@ -346,19 +443,23 @@ export function useGame(gameId: string, t?: Translate) {
     events,
     state,
     pending,
+    failed,
     loading,
     busy,
     error,
     hasSetup,
     recovered,
     recoveryNote,
+    remoteNotice,
+    pullRemote,
     battingLineup,
     fieldingLineup,
     batter,
     pitcher,
     plateAppearances,
-    canUndo: canUndoEvents(renumber(events)),
+    canUndo: canUndoEvents(renumberStored(events)),
     append,
+    appendWithGame,
     undo,
     finish,
     reload,
