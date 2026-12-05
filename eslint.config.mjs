@@ -32,6 +32,9 @@ export default defineConfig([
     "node_modules/**",
     "out/**",
     "build/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
     "next-env.d.ts",
   ]),
 ]);
