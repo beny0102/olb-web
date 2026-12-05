@@ -3,10 +3,18 @@ export const SCORE_SW_PATH = "/score/sw.js";
 export const SCORE_MANIFEST_PATH = "/score/manifest.webmanifest";
 export const SCORE_ICON_PATH = "/score/icon.svg";
 
-export const SCORE_CACHE_VERSION = "v4";
+export const SCORE_CACHE_VERSION = "v5";
 
 /** DOM event used by the registration component to update the status badge. */
 export const SCORE_SW_EVENT = "olb-score-sw";
+
+/**
+ * Worker messages. `public/score/sw.js` is plain JavaScript with no imports,
+ * so it repeats these literals; `test/scorer/service-worker.test.ts` parses
+ * both files and fails when they drift.
+ */
+export const SCORE_SW_SKIP_WAITING = "SKIP_WAITING";
+export const SCORE_SW_CACHE_GAME = "CACHE_GAME";
 
 /** Message the worker posts when an offline navigation fell back to the shell. */
 export const SCORE_OFFLINE_SHELL_EVENT = "olb-score-offline-shell";
@@ -28,6 +36,28 @@ export const SCORE_CACHE_NAME = scoreCacheName();
 /** Path of a single game inside the scorer. */
 export function scoreGamePath(gameId: string): string {
   return `${SCORE_BASE_PATH}/${gameId}`;
+}
+
+/** The two navigations a started game needs to reopen offline. */
+export function scoreGameRoutes(gameId: string): string[] {
+  return [scoreGamePath(gameId), `${scoreGamePath(gameId)}/score`];
+}
+
+/**
+ * Asks the active worker to precache both game routes. Called when the scorer
+ * opens or starts a game while online; offline it is a no-op.
+ */
+export function cacheScoreGameRoutes(gameId: string): void {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  if (navigator.onLine === false) return;
+  void navigator.serviceWorker.ready
+    .then((registration) => {
+      registration.active?.postMessage({
+        type: SCORE_SW_CACHE_GAME,
+        paths: scoreGameRoutes(gameId),
+      });
+    })
+    .catch(() => undefined);
 }
 
 /**

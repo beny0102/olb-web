@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { isScorePath, SCORE_SW_EVENT, SCORE_SW_PATH } from "@/lib/score";
 
-type SwState = "registered" | "unsupported" | "error";
+type SwState = "registered" | "update-ready" | "unsupported" | "error";
 
 function emit(state: SwState, message?: string) {
   window.dispatchEvent(
@@ -31,10 +31,33 @@ export function ScorePwaRegister() {
 
     let cancelled = false;
 
+    function watch(registration: ServiceWorkerRegistration) {
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        emit("update-ready");
+      }
+      registration.addEventListener("updatefound", () => {
+        const installing = registration.installing;
+        if (!installing) return;
+        installing.addEventListener("statechange", () => {
+          if (
+            !cancelled &&
+            installing.state === "installed" &&
+            navigator.serviceWorker.controller
+          ) {
+            emit("update-ready");
+          }
+        });
+      });
+    }
+
     async function register() {
       try {
-        await navigator.serviceWorker.register(SCORE_SW_PATH, { scope: "/score" });
-        if (!cancelled) emit("registered");
+        const registration = await navigator.serviceWorker.register(SCORE_SW_PATH, {
+          scope: "/score",
+        });
+        if (cancelled) return;
+        watch(registration);
+        emit("registered");
       } catch (error) {
         if (!cancelled) {
           emit("error", error instanceof Error ? error.message : t("scorer.sw.registerError"));
