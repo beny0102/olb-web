@@ -10,6 +10,8 @@ import {
   loginErrorMessage,
   orgAdminMemberships,
   playerPayload,
+  preferredCompetitionId,
+  preferredSeasonId,
   rosterEntryPayload,
   seasonPayload,
   shouldReloadSeason,
@@ -19,7 +21,11 @@ import {
   toIsoTimestamp,
   type AdminMembership,
 } from "@/lib/admin";
-import { AdminApiError, deleteGame, updateGame } from "@/lib/admin-api";
+import {
+  AdminApiError,
+  deleteGame,
+  updateGame,
+} from "@/lib/admin-api";
 
 const ORG = "0192f3d0-0000-7000-8002-000000000001";
 
@@ -205,6 +211,31 @@ describe("season re-selection", () => {
   it("reloads when the selection changes or starts empty", () => {
     expect(shouldReloadSeason("season-1", "season-2")).toBe(true);
     expect(shouldReloadSeason(null, "season-1")).toBe(true);
+  });
+});
+
+describe("preferred selections", () => {
+  const seasons = [
+    { id: "season-1", status: "draft" },
+    { id: "season-2", status: "active" },
+    { id: "season-3", status: "completed" },
+  ];
+
+  it("keeps a season that still exists", () => {
+    expect(preferredSeasonId(seasons, "season-3")).toBe("season-3");
+  });
+
+  it("falls back to the active season, then the first row", () => {
+    expect(preferredSeasonId(seasons, "missing")).toBe("season-2");
+    expect(preferredSeasonId([{ id: "season-1", status: "draft" }])).toBe("season-1");
+    expect(preferredSeasonId([])).toBeNull();
+  });
+
+  it("keeps a competition that still exists, then the first row", () => {
+    const competitions = [{ id: "competition-1" }, { id: "competition-2" }];
+    expect(preferredCompetitionId(competitions, "competition-2")).toBe("competition-2");
+    expect(preferredCompetitionId(competitions, "missing")).toBe("competition-1");
+    expect(preferredCompetitionId([], "competition-1")).toBeNull();
   });
 });
 

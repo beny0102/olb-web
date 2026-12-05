@@ -492,6 +492,29 @@ export function shouldReloadSeason(currentId: string | null, nextId: string): bo
   return currentId !== nextId;
 }
 
+/**
+ * Keeps the current season when it still exists; otherwise prefers the active
+ * season and falls back to the first row.
+ */
+export function preferredSeasonId(
+  seasons: readonly { id: string; status: string }[],
+  currentId?: string | null,
+): string | null {
+  if (currentId && seasons.some((season) => season.id === currentId)) return currentId;
+  return seasons.find((season) => season.status === "active")?.id ?? seasons[0]?.id ?? null;
+}
+
+/** Keeps the current competition when it still exists; otherwise uses the first row. */
+export function preferredCompetitionId(
+  competitions: readonly { id: string }[],
+  currentId?: string | null,
+): string | null {
+  if (currentId && competitions.some((competition) => competition.id === currentId)) {
+    return currentId;
+  }
+  return competitions[0]?.id ?? null;
+}
+
 /** Memberships that grant catalog-wide admin inside one organization. */
 export function orgAdminMemberships(memberships: AdminMembership[]): AdminMembership[] {
   return memberships.filter(

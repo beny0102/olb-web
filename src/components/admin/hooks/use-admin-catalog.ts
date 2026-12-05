@@ -12,7 +12,7 @@ import {
   listSeasons,
   listTeamSeasons,
 } from "@/lib/admin-api";
-import { adminErrorMessage, shouldReloadSeason } from "@/lib/admin";
+import { adminErrorMessage, preferredCompetitionId, preferredSeasonId, shouldReloadSeason } from "@/lib/admin";
 import type {
   AdminPlayer,
   AdminTeam,
@@ -67,9 +67,7 @@ export function useAdminCatalog(
         const rows = await listSeasons(organizationId!);
         if (cancelled) return;
         setSeasons(rows);
-        setSelectedSeasonId(
-          rows.find((season) => season.status === "active")?.id ?? rows[0]?.id ?? null,
-        );
+        setSelectedSeasonId(preferredSeasonId(rows));
       } catch (error) {
         if (!cancelled) setLoadError(catalogErrorText(error, t));
       }
@@ -113,9 +111,7 @@ export function useAdminCatalog(
         const rows = await listCompetitions(selectedSeasonId);
         if (cancelled) return;
         setCompetitions(rows);
-        setSelectedCompetitionId((current) =>
-          current && rows.some((row) => row.id === current) ? current : (rows[0]?.id ?? null),
-        );
+        setSelectedCompetitionId((current) => preferredCompetitionId(rows, current));
       } catch (error) {
         if (cancelled) return;
         setCompetitions([]);
@@ -221,11 +217,7 @@ export function useAdminCatalog(
     try {
       const rows = await listSeasons(organizationId);
       setSeasons(rows);
-      const next =
-        preferredId && rows.some((row) => row.id === preferredId)
-          ? preferredId
-          : (rows.find((row) => row.status === "active")?.id ?? rows[0]?.id ?? null);
-      setSelectedSeasonId(next);
+      setSelectedSeasonId(preferredSeasonId(rows, preferredId));
     } catch (error) {
       setLoadError(catalogErrorText(error, t));
     }
@@ -235,11 +227,7 @@ export function useAdminCatalog(
     try {
       const rows = await listCompetitions(seasonId);
       setCompetitions(rows);
-      const next =
-        preferredId && rows.some((row) => row.id === preferredId)
-          ? preferredId
-          : (rows[0]?.id ?? null);
-      setSelectedCompetitionId(next);
+      setSelectedCompetitionId(preferredCompetitionId(rows, preferredId));
     } catch (error) {
       setLoadError(catalogErrorText(error, t));
     }
@@ -264,12 +252,7 @@ export function useAdminCatalog(
     try {
       const seasonRows = await listSeasons(organizationId);
       setSeasons(seasonRows);
-      const nextSeason =
-        selectedSeasonId && seasonRows.some((row) => row.id === selectedSeasonId)
-          ? selectedSeasonId
-          : (seasonRows.find((row) => row.status === "active")?.id ??
-            seasonRows[0]?.id ??
-            null);
+      const nextSeason = preferredSeasonId(seasonRows, selectedSeasonId);
       setSelectedSeasonId(nextSeason);
       setCatalogReload((value) => value + 1);
 
@@ -283,11 +266,10 @@ export function useAdminCatalog(
 
       const competitionRows = await listCompetitions(nextSeason);
       setCompetitions(competitionRows);
-      const nextCompetition =
-        selectedCompetitionId &&
-        competitionRows.some((row) => row.id === selectedCompetitionId)
-          ? selectedCompetitionId
-          : (competitionRows[0]?.id ?? null);
+      const nextCompetition = preferredCompetitionId(
+        competitionRows,
+        selectedCompetitionId,
+      );
       setSelectedCompetitionId(nextCompetition);
 
       if (!nextCompetition) {
