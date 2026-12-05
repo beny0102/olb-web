@@ -599,12 +599,6 @@ export const scorerEs: MessageCatalog = {
   "scorer.sw.updateNow": "Actualizar",
   "scorer.sw.updating": "Actualizando…",
 
-  "scorer.localStore.scanning": "Revisando partidos locales…",
-  "scorer.localStore.empty": "Sin partidos locales en este dispositivo.",
-  "scorer.localStore.count.one": "{count} partido local ({source}).",
-  "scorer.localStore.count.other": "{count} partidos locales ({source}).",
-  "scorer.localStore.available": "disponible",
-  "scorer.localStore.unavailable": "no disponible",
 
   "scorer.setupWizard.title": "Configuración inicial",
   "scorer.setupWizard.intro":
@@ -1280,12 +1274,6 @@ export const scorerEn: MessageCatalog = {
   "scorer.sw.updateNow": "Update",
   "scorer.sw.updating": "Updating…",
 
-  "scorer.localStore.scanning": "Checking local games…",
-  "scorer.localStore.empty": "No local games on this device.",
-  "scorer.localStore.count.one": "{count} local game ({source}).",
-  "scorer.localStore.count.other": "{count} local games ({source}).",
-  "scorer.localStore.available": "available",
-  "scorer.localStore.unavailable": "unavailable",
 
   "scorer.setupWizard.title": "Initial setup",
   "scorer.setupWizard.intro":

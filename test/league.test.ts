@@ -6,7 +6,6 @@ import {
   gameStatus,
   orderGames,
   selectFeatured,
-  selectSlate,
   teamAbbr,
   teamFromSlug,
   teamSlug,
@@ -184,20 +183,4 @@ describe("portal ordering", () => {
     expect(featured?.game.id).toBe("live");
   });
 
-  it("falls back to recent games when nothing is scheduled", () => {
-    const slate = selectSlate([
-      game("final-old", "2026-01-01T00:00:00Z", "final"),
-      game("final-new", "2026-01-04T00:00:00Z", "final"),
-    ]);
-    expect(slate.map((entry) => entry.game.id)).toEqual(["final-new", "final-old"]);
-    expect(slate.every((entry) => gameStatus(entry) !== "scheduled")).toBe(true);
-  });
-
-  it("prefers scheduled games for the slate when they exist", () => {
-    const slate = selectSlate([
-      game("final", "2026-01-04T00:00:00Z", "final"),
-      game("scheduled", "2026-01-02T00:00:00Z", "scheduled"),
-    ]);
-    expect(slate.map((entry) => entry.game.id)).toEqual(["scheduled"]);
-  });
 });
