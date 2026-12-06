@@ -44,7 +44,7 @@ export function FinalCard({
         <Link href="/score" className={primaryButton}>
           {t("scorer.score.backHome")}
         </Link>
-        <a href={`${VIEWER_URL}/score/${gameId}`} className={secondaryButton}>
+        <a href={`${VIEWER_URL}/games/${gameId}`} className={secondaryButton}>
           {t("scorer.score.viewInViewer")}
         </a>
       </div>
