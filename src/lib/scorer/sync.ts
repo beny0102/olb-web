@@ -94,7 +94,36 @@ function failureLabel(caught: unknown, t?: Translate): string {
  * The event `id` makes the POST idempotent, so a retry after a lost response
  * returns the stored event instead of appending a duplicate.
  */
-export async function syncGame(
+export function syncGame(
+  store: GameStore,
+  gameId: string,
+  t?: Translate,
+  options: SyncOptions = {},
+): Promise<SyncResult> {
+  const active =
+    inFlight.get(store) ?? new Map<string, Promise<SyncResult>>();
+  inFlight.set(store, active);
+
+  const running = active.get(gameId);
+  if (running) return running;
+
+  const task = runSync(store, gameId, t, options).finally(() => {
+    // Only the run that owns the slot clears it; a newer run may have
+    // replaced the entry after this one settled.
+    if (active.get(gameId) === task) active.delete(gameId);
+  });
+  active.set(gameId, task);
+  return task;
+}
+
+/**
+ * The timer, the online event and a manual "sync now" can all call `syncGame`
+ * for the same game. One in-flight drain per game and store keeps them from
+ * POSTing the same event twice; later callers join the running promise.
+ */
+const inFlight = new WeakMap<GameStore, Map<string, Promise<SyncResult>>>();
+
+async function runSync(
   store: GameStore,
   gameId: string,
   t?: Translate,

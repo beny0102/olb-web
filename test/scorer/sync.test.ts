@@ -225,4 +225,50 @@ describe("syncGame", () => {
       retryAfterMs: 2_000,
     });
   });
+
+  it("joins a concurrent sync for the same game instead of POSTing twice", async () => {
+    const events = fixtures().slice(1);
+    const store = await storeWith(events);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    appendMock.mockImplementation(async (_gameId, event) => {
+      calls += 1;
+      if (calls === 1) await gate;
+      return event;
+    });
+
+    const first = syncGame(store, gameId);
+    const second = syncGame(store, gameId);
+
+    expect(second).toBe(first);
+    await vi.waitFor(() => expect(appendMock).toHaveBeenCalledTimes(1));
+    release();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(a).toEqual(b);
+    expect(appendMock).toHaveBeenCalledTimes(2);
+    expect((await store.listEvents(gameId)).every((entry) => entry.status === "synced")).toBe(true);
+  });
+
+  it("accepts an already-stored event returned for a duplicate as success", async () => {
+    const [event] = fixtures().slice(1);
+    const store = await storeWith([event!]);
+    const stored = { ...event!, seq: 41 };
+    appendMock.mockResolvedValue(stored);
+
+    const result = await syncGame(store, gameId);
+
+    expect(result).toMatchObject({
+      synced: 1,
+      pending: 0,
+      failed: 0,
+      terminal: false,
+      error: null,
+    });
+    const entries = await store.listEvents(gameId);
+    expect(entries[0]).toMatchObject({ status: "synced", event: stored });
+  });
 });
