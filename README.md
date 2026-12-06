@@ -206,6 +206,8 @@ npm run test:e2e      # Playwright, production build, mocked API
 npm run build
 ```
 
+Commits need a DCO sign-off: use `git commit -s`; CI checks it.
+
 Tests cover the portal and viewer against the contract (`isEvent`), the admin
 and setup clients, the demo fold, the synthetic pitch geometry, and the scorer
 under `test/scorer/`: fold, scoring, lineup, rules, finish, sync, recovery,
