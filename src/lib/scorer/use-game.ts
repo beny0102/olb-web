@@ -19,6 +19,7 @@ import { fielderAt } from "./lineup";
 import { localized, pluralKey } from "./messages";
 import { recoverGame } from "./recovery";
 import { checkRemoteActivity, remoteAheadOfLog } from "./remote";
+import { isFinished } from "./score-page";
 import { localStore } from "./store";
 import { syncGame } from "./sync";
 import type { Lineup, LocalGame, StoredEvent } from "./types";
@@ -116,20 +117,28 @@ export function useGame(gameId: string, t?: Translate, locked = false) {
     };
   }, [reload]);
 
-  const pullRemote = useCallback(async (): Promise<void> => {
-    if (!gameId || locked) return;
-    const result = await checkRemoteActivity(localStore(), gameId).catch(
-      () => null,
-    );
-    if (!result) return;
-    if (result.imported > 0) {
-      setRecovered((current) => current + result.imported);
-      setRemoteNotice("imported");
-      await reload();
-    } else if (result.blocked) {
-      setRemoteNotice("blocked");
-    }
-  }, [gameId, locked, reload]);
+  const pullRemote = useCallback(
+    async (options: { force?: boolean } = {}): Promise<void> => {
+      if (!gameId || locked) return;
+      const store = localStore();
+      if (!options.force) {
+        const events = await store.listEvents(gameId);
+        if (isFinished(foldStored(events).status)) return;
+      }
+      const result = await checkRemoteActivity(store, gameId).catch(
+        () => null,
+      );
+      if (!result) return;
+      if (result.imported > 0) {
+        setRecovered((current) => current + result.imported);
+        setRemoteNotice("imported");
+        await reload();
+      } else if (result.blocked) {
+        setRemoteNotice("blocked");
+      }
+    },
+    [gameId, locked, reload],
+  );
 
   // Another device may be scoring the same game. A focus/online check pulls
   // its events when the outbox is empty; offline it is a no-op.
