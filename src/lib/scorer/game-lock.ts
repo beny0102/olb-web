@@ -8,6 +8,16 @@ export const SCORE_LOCK_PREFIX = "olb-score-game:";
 export const SCORE_TAB_CHANNEL_PREFIX = "olb-score-tab:";
 
 /**
+ * Route changes inside one document (setup to scoring) release the Web Lock
+ * after the new route has already asked for it. Remember that this document
+ * held the lock so the new route can wait for the teardown instead of opening
+ * read-only against itself. Other tabs have their own module state.
+ */
+const ownedGames = new Set<string>();
+const LOCK_RETRY_MS = 100;
+const LOCK_RETRY_WINDOW_MS = 2_500;
+
+/**
  * One tab per game. Web Locks are the primary mechanism; a BroadcastChannel
  * handshake covers browsers without it. A tab that cannot prove ownership
  * opens read-only, which is safer than two tabs double-scoring.
@@ -28,6 +38,8 @@ export function useGameLock(gameId: string | null): GameLockState {
     let cancelled = false;
     let release: (() => void) | null = null;
     let channel: BroadcastChannel | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const retryDeadline = Date.now() + LOCK_RETRY_WINDOW_MS;
 
     const fallback = () => {
       if (typeof BroadcastChannel === "undefined") {
@@ -81,30 +93,44 @@ export function useGameLock(gameId: string | null): GameLockState {
       timer = setTimeout(claim, 300);
     };
 
-    if (typeof navigator !== "undefined" && navigator.locks?.request) {
-      navigator.locks
-        .request(
-          `${SCORE_LOCK_PREFIX}${gameId}`,
-          { ifAvailable: true },
-          async (lock) => {
-            if (cancelled) return;
-            if (!lock) {
-              setState("readOnly");
-              return;
-            }
-            setState("owner");
-            await new Promise<void>((resolve) => {
-              release = resolve;
-            });
-          },
-        )
-        .catch(fallback);
+    if (typeof navigator !== "undefined" && navigator.locks) {
+      const locks = navigator.locks;
+      const requestLock = () => {
+        locks
+          .request(
+            `${SCORE_LOCK_PREFIX}${gameId}`,
+            { ifAvailable: true },
+            async (lock) => {
+              if (cancelled) return;
+              if (!lock) {
+                // Setup and scoring are separate routes in the same document.
+                // The score route can ask for the lock before setup's cleanup
+                // releases it; wait for that teardown instead of staying
+                // read-only against ourselves.
+                if (ownedGames.has(gameId) && Date.now() < retryDeadline) {
+                  retryTimer = setTimeout(requestLock, LOCK_RETRY_MS);
+                } else {
+                  setState("readOnly");
+                }
+                return;
+              }
+              ownedGames.add(gameId);
+              setState("owner");
+              await new Promise<void>((resolve) => {
+                release = resolve;
+              });
+            },
+          )
+          .catch(fallback);
+      };
+      requestLock();
     } else {
       fallback();
     }
 
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       release?.();
       channel?.close();
     };

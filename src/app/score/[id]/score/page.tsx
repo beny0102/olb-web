@@ -73,11 +73,15 @@ export default function ScorePage() {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [showRecoveryNote, setShowRecoveryNote] = useState(true);
 
+  // A route change can keep the previous game in state for one render. Do not
+  // redirect or render until the snapshot belongs to this route id.
+  const ready = !loading && game?.id === id;
+
   useEffect(() => {
-    if (!loading && game && !hasSetup) {
+    if (ready && game && !hasSetup) {
       router.replace(`/score/${game.id}`);
     }
-  }, [game, hasSetup, loading, router]);
+  }, [game, hasSetup, ready, router]);
 
   const gameId = game?.id;
   useEffect(() => {
@@ -123,7 +127,9 @@ export default function ScorePage() {
   };
   const working = busy || actions.acting;
 
-  if (loading) return <ScoreLoadingState id={id} />;
+  if (loading || (game && game.id !== id)) {
+    return <ScoreLoadingState id={id} />;
+  }
   if (!game || !state) return <ScoreUnavailableState id={id} error={error} />;
   if (!hasSetup) return <ScoreNoSetupState game={game} />;
   if (locked) return <ScoreLockedState game={game} />;
