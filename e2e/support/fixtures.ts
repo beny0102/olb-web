@@ -285,8 +285,24 @@ function pendingPitch() {
   };
 }
 
+function finalEvent() {
+  return {
+    contract: "olb.event/1",
+    id: "01900000-0000-7000-8000-000000000005",
+    gameId: GAME_ID,
+    seq: 4,
+    type: "game.end",
+    occurredAt: "2026-12-05T20:30:00.000Z",
+    recordedAt: "2026-12-05T20:30:01.000Z",
+    source: "human",
+    actor: { kind: "user", id: "e2e-scorer" },
+    payload: { reason: "completed", finalScore: { home: 2, away: 1 } },
+  };
+}
+
 export interface SeedOptions {
   pendingPitch?: boolean;
+  final?: boolean;
 }
 
 /** Writes a started game into the scorer IndexedDB before the app opens it. */
@@ -298,9 +314,11 @@ export async function seedScorerGame(page: Page, options: SeedOptions = {}): Pro
       status: "synced" as const,
       event,
     })),
-    ...(options.pendingPitch
-      ? [{ gameId: GAME_ID, localSeq: 3, status: "pending" as const, event: pendingPitch() }]
-      : []),
+    ...(options.final
+      ? [{ gameId: GAME_ID, localSeq: 3, status: "synced" as const, event: finalEvent() }]
+      : options.pendingPitch
+        ? [{ gameId: GAME_ID, localSeq: 3, status: "pending" as const, event: pendingPitch() }]
+        : []),
   ];
 
   await page.evaluate(

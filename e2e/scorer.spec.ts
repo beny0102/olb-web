@@ -91,6 +91,43 @@ test.describe("scorer", () => {
     await second.close();
   });
 
+  test("going from setup to scoring keeps the same tab writable", async ({ page }) => {
+    await installApiMock(page);
+    await page.goto("/score");
+    await seedScorerGame(page);
+
+    await page.goto(`/score/${GAME_ID}`);
+    await page.getByRole("link", { name: "Ir a anotar" }).click();
+
+    await expect(page.getByRole("button", { name: "Bola" })).toBeVisible();
+    await expect(
+      page.getByText("Otra pestaña está anotando este juego. Esta pestaña es de solo lectura."),
+    ).toHaveCount(0);
+  });
+
+  test("opening a final local game does not ask the API for it", async ({ page }) => {
+    await installApiMock(page);
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "GET" &&
+        request.url() === `${BROWSER_API_ORIGIN}/games/${GAME_ID}`
+      ) {
+        reads.push(request.url());
+      }
+    });
+
+    await page.goto("/score");
+    await seedScorerGame(page, { final: true });
+    await page.goto(`/score/${GAME_ID}/score`);
+
+    await expect(page.getByRole("link", { name: "Ver en el visor" })).toHaveAttribute(
+      "href",
+      `/games/${GAME_ID}`,
+    );
+    expect(reads).toEqual([]);
+  });
+
   test("a 409 rejection shows the failed-events panel with export and discard", async ({ page }) => {
     await installApiMock(page, { appendStatus: 409 });
     await page.goto("/score");
@@ -104,6 +141,7 @@ test.describe("scorer", () => {
     await expect(
       page.getByRole("heading", { name: "1 jugada rechazada por el servidor" }),
     ).toBeVisible();
+    await expect(page.getByText("Jugada #3")).toBeVisible();
     await expect(page.getByText("La jugada pertenece a otro juego o quedó fuera de la ventana.")).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
@@ -119,6 +157,26 @@ test.describe("scorer", () => {
     await expect(
       page.getByRole("heading", { name: "1 jugada rechazada por el servidor" }),
     ).toHaveCount(0);
+  });
+
+  test("retrying a transient failed event syncs it", async ({ page }) => {
+    await installApiMock(page, { appendStatus: 409 });
+    await page.goto("/score");
+    await seedScorerGame(page);
+    await page.goto(`/score/${GAME_ID}/score`);
+    await expect(page.getByRole("button", { name: "Bola" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Bola" }).click();
+    await page.getByRole("button", { name: "Sincronizar" }).click();
+    await expect(
+      page.getByRole("heading", { name: "1 jugada rechazada por el servidor" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Reintentar ahora" }).click();
+    await expect(
+      page.getByRole("heading", { name: "1 jugada rechazada por el servidor" }),
+    ).toHaveCount(0);
+    await expect(page.getByText(/^Al día ·/)).toBeVisible();
   });
 
   test("logout with an unsynced event opens the guard dialog", async ({ page }) => {
