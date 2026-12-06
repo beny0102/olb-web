@@ -13,10 +13,16 @@ is synthetic until `olb-vision` ships calibrated tracks.
 | --- | --- |
 | `/` | League portal: official ticker, four score cards, featured game with linescore and telemetry rail, competition slate, day ledger and the patrimony band. Every value comes from `olb-api`; missing domains stay empty. |
 | `/games/[id]` | Scoreboard, count, bases, event log and pitch viewer, streamed over SSE with a 3 s polling fallback |
+| `/teams/[slug]` | Club page: record, next/live/last game, roster and the `data-team` theme scope |
 | `/stats` | Standings and season leaders folded from full games |
-| `/admin` | Scoped catalog, roster, transfer and user administration |
+| `/admin` | Scoped catalog, roster and transfer administration |
+| `/admin/users` | User, membership and unlock administration |
 | `/setup` | One-time bootstrap for a deployment without users |
-| `/score` | Offline-first scorekeeper PWA, with `/score/new` and `/score/[id]` |
+| `/score` | Offline-first scorekeeper home: local and league games, export/import |
+| `/score/new` | Start a local game |
+| `/score/[id]` | Pre-game setup for a league or local game: lineups, pitcher, rules |
+| `/score/[id]/score` | The scoring surface |
+| `/score/[id]/verify` | Finished-log verification |
 | `/demo` | Fully static game replayed from an embedded event log, no backend |
 
 - Markers are folded from the append-only event log by the API; this app only
@@ -33,11 +39,15 @@ is synthetic until `olb-vision` ships calibrated tracks.
 Next.js 16 (App Router) · React 19 · React Three Fiber 9 · three.js · Tailwind
 CSS 4 · TypeScript strict. No UI kit, no state library.
 
-The homepage and public pages live in the `(portal)` route group with their own
-light shell; the score routes keep the dark shell. Semantic tokens live in
-`src/theme/tokens.css`, with league overrides in
+The homepage and public pages live in the `(portal)` route group with the light
+portal shell. The score routes reuse the same light `portal-shell` and add the
+`ScorerShell` chrome; they never render the portal header or footer. Semantic
+tokens live in `src/theme/tokens.css`, with league overrides in
 `src/theme/leagues/metropolitana.css`. Components use `bg-surface`, `text-ink`,
-`border-line` and `font-display`; no raw hex values live in components.
+`border-line` and `font-display`; no raw hex values live in components. WebGL
+cannot read CSS variables, so the pitch palette is mirrored in
+`src/theme/palette.ts`; `test/theme-palette.test.ts` fails when it drifts from
+`tokens.css`.
 
 ## Languages
 
@@ -60,6 +70,10 @@ chalk surfaces, sovereign navy bands, competition crimson, Barlow Condensed disp
 Hanken Grotesk body, square corners and structural rules instead of shadows. `DESIGN.md`
 is the source of truth for any UI change; `src/theme/tokens.css` holds the semantic values.
 League and club rebrands are documented in [`THEMING.md`](THEMING.md).
+
+The header keeps the league name visible: the contract-version and
+open-record badges render only from the `2xl` breakpoint upward. Below `2xl`
+they are hidden, and below `lg` the navigation moves to its own row.
 
 ## Quick start
 
@@ -117,8 +131,10 @@ olb-api /games/:id/events ──► initial feed
         every 3 s ─────────► delta by fromSeq ──► merged by event id
 ```
 
-Polling pauses while the tab is hidden. The score and count always come from
-the API projection; the viewer never re-folds events on the live path.
+While the tab is hidden the 3-second poll skips its network request; a
+visibility change triggers one immediate read when SSE is not open. The timer
+itself keeps running. The score and count always come from the API projection;
+the viewer never re-folds events on the live path.
 
 ## Admin
 
@@ -159,43 +175,63 @@ console only opens for a caller holding `org_admin`.
   season, competition, team seasons, rosters, games and additional users — and
   links to the page that fixes each missing item.
 
-With `seed:league` the demo credentials are listed in the API README; they are
-for local use only.
+The identities created by `seed:league` are listed in the API README; their
+passwords come from the `SEED_*_PASSWORD` variables and are never built in.
 
 ## Scorer at `/score`
 
-The scorer now lives inside this app, under `/score`. It replaces the old
-standalone `olb-scorer` on port `3002`, which is retired.
+The scorer now lives inside this app, under `/score`. The old standalone
+`olb-scorer` (port `3002`) is retired and kept only at tag `v0.1.0-legacy` for
+exporting drafts created before the cutover.
 
 - `/score` lists the games in this browser, the games already prepared from the
   league and, for an anonymous device, the scheduled games the API exposes.
-- `/score/new` starts a local game; `/score/[id]` opens the scorekeeper and
+  Local games can be exported to JSON and imported back here.
+- `/score/new` starts a local game; `/score/[id]` is pre-game setup (teams,
+  lineups, pitcher, rules); `/score/[id]/score` is the scoring surface; and
   `/score/[id]/verify` checks the finished log.
 - The login form reuses the admin session: both consoles read and write the
   `olb.admin.token` key in `localStorage`.
-- Local games can be exported to JSON and imported back from `/score`, so a
-  scorekeeper can move a device or recover a game.
 - The score routes are a PWA (`/score` manifest and service worker): the shell
   loads offline and queued local games stay editable without connection.
 
 ## Development
 
 ```bash
+npm run lint
 npm run typecheck
-npm test
+npm test              # Vitest: unit and component logic
+npm run test:coverage # Vitest with the coverage floors in vitest.config.ts
+npm run test:e2e      # Playwright, production build, mocked API
 npm run build
 ```
 
-Tests cover the portal and viewer against the published contract (`isEvent`),
-the admin and setup clients, the demo fold, the synthetic pitch geometry, and
-the scorer under `test/scorer/`: fold, scoring, lineup, rules, finish, sync,
-recovery, proposals and local-game transfer.
+Tests cover the portal and viewer against the contract (`isEvent`), the admin
+and setup clients, the demo fold, the synthetic pitch geometry, and the scorer
+under `test/scorer/`: fold, scoring, lineup, rules, finish, sync, recovery,
+proposals and local-game transfer. Coverage floors sit near the current
+baseline (lines 29, statements 29, functions 30, branches 28), so new code
+cannot silently reduce it.
+
+`npm run test:e2e` builds and serves the app, then drives Chromium. No real
+backend is needed: `e2e/support/mock-api.mjs` answers server-rendered requests
+and `e2e/support/api-mock.ts` intercepts the browser origin with fixtures. See
+[`e2e/README.md`](e2e/README.md).
+
+`src/proxy.ts` issues a nonce per document and enforces the CSP;
+`e2e/csp.spec.ts` fails on any `securitypolicyviolation` across the portal,
+scorer and admin pages. Two concessions are deliberate and documented in the
+policy: `script-src 'unsafe-eval'` because `@olb/contract` compiles Ajv
+validators at runtime with `new Function`, and `style-src 'unsafe-inline'`
+because a canvas component sets an inline style attribute that a nonce cannot
+authorize.
 
 ## What is not here yet
 
 - WebSocket transport with snapshot + delta. Polling plus SSE is the accepted
-  Phase 1 transport (ADR 0010); Redis and the gateway are deferred.
-- Real tracks: `olb-vision` does not exist yet.
+  Phase 1 transport (ADR 0010); the deployment already provides Redis fan-out
+  and the Caddy gateway.
+- Real tracks: `olb-vision` is a scaffold, so no calibrated tracks exist yet.
 - Cloudflare Workers deployment from ADR 0001, wired once there is something
   worth deploying.
 - Player profiles and career pages. Season stats and standings exist at

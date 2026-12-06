@@ -145,10 +145,10 @@ Key characteristics:
 
 The palette leverages contrast between clean field chalk surfaces and imposing institutional pigments:
 
-- **Surface & Ground:** Pure chalk white (`#FFFFFF`) and field off-white (`#F8F9FA`). High-priority background groupings leverage `#F1F3F5` for distinct regional framing.
-- **Primary Sovereign Navy (`#071228`):** Anchors headers, primary actions, heavy badges, and major typography. Communicates supreme administrative authority.
-- **Competition Crimson (`#D92534`):** Reserved for live status indicators, competition alerts, crucial timeline ticks, and primary callouts. Used with razor precision to maintain its impact.
-- **Metallic Crest Gold (`#D4AF37`):** Utilized exclusively for championship signifiers, trophy seals, official league crest details, and top-tier standing indicators.
+- **Surface & Ground:** Pure white (`#FFFFFF`) and field off-white (`#F9F9FF`). High-priority background groupings leverage `#F0F3FF` for distinct regional framing.
+- **Primary Sovereign Navy (`#111B31`):** Anchors headers, primary actions, heavy badges, and major typography. Communicates supreme administrative authority.
+- **Competition Crimson (`#BA0222`):** Reserved for live status indicators, competition alerts, crucial timeline ticks, and primary callouts. Used with razor precision to maintain its impact.
+- **Metallic Crest Gold (`#CBA72F`):** Utilized exclusively for championship signifiers, trophy seals, official league crest details, and top-tier standing indicators.
 - **Borders & Dividers:** Fine-milled slate rules (`#E2E6EC` and `#CBD2DC`) that echo architectural blueprints and historical rulebooks.
 
 ## Typography
@@ -172,14 +172,14 @@ The layout model is anchored on a rigid 12-column architectural grid with tight 
 
 To break away from generic SaaS soft shadows and neon sports styling, this design system establishes depth through precision structural linework and tonal layering:
 
-- **Planes & Outlines:** Surfaces are separated through 1px solid low-contrast rules (`#E2E6EC`) and 2px high-contrast structural seams (`#071228`).
+- **Planes & Outlines:** Surfaces are separated through 1px solid low-contrast rules (`#E2E6EC`) and 2px high-contrast structural seams (`#111B31`).
 - **Shadow Profiles:** Ambient shadows are strictly omitted for static elements. When an element requires lift (such as official flyouts, modal communiqués, or active dropdowns), use a crisp, zero-blur athletic offset:
   - *Standard Overlay:* `0px 4px 0px rgba(7, 18, 40, 0.08), 0px 1px 3px rgba(7, 18, 40, 0.05)`
   - *Active Lift / Drag:* `0px 6px 0px #071228`
 - **Surface Layering:** 
-  - `Base`: Chalk Canvas (`#F8F9FA`)
+  - `Base`: Chalk Canvas (`#F9F9FF`)
   - `Card / Ledger Container`: Pure White (`#FFFFFF`) framed by `#E2E6EC`
-  - `Admin Banner / Command Strip`: Sovereign Navy (`#071228`) with metallic gold badge accents
+  - `Admin Banner / Command Strip`: Sovereign Navy (`#111B31`) with metallic gold badge accents
 
 ## Shapes
 
@@ -191,12 +191,12 @@ The design system enforces a sharp geometric shape language (`roundedness: 0`).
 ## Components
 
 ### Buttons
-- **Primary:** Sovereign Navy background (`#071228`), text in White, uppercase `Hanken Grotesk` (`12px`, letter spacing `0.08em`), 0px border radius, 12px 24px padding. Hover: subtle lift with Competition Crimson bottom border (`2px solid #D92534`).
+- **Primary:** Sovereign Navy background (`#111B31`), text in White, uppercase `Hanken Grotesk` (`12px`, letter spacing `0.08em`), 0px border radius, 12px 24px padding. Hover: subtle lift with Competition Crimson bottom border (`2px solid #BA0222`).
 - **Secondary / Regulatory:** Transparent ground with a 1px solid Sovereign Navy outline. Hover: Sovereign Navy fill with white text.
-- **Competition Action:** Competition Crimson (`#D92534`) background with chalk white text, used for live game entry, judicial alerts, and instant replay reviews.
+- **Competition Action:** Competition Crimson (`#BA0222`) background with chalk white text, used for live game entry, judicial alerts, and instant replay reviews.
 
 ### Chips & Badges
-- **Championship / Honors:** Sovereign Navy fill with 1px Metallic Gold (`#D4AF37`) border and Gold text.
+- **Championship / Honors:** Sovereign Navy fill with 1px Metallic Gold (`#CBA72F`) border and Gold text.
 - **Live Match Status:** Competition Crimson background, uppercase condensed lettering, accompanied by an instantaneous pulsed crimson square indicator.
 - **Roster & Position:** Pure white background, 1px `#CBD2DC` border, dark navy monospaced text.
 
@@ -210,4 +210,4 @@ The design system enforces a sharp geometric shape language (`roundedness: 0`).
 - Matchup display features opposing team crests anchored by heavy condensed numerical scores.
 
 ### Inputs & Form Fields
-- Crisp rectangular inputs with chalk white fill, 1px `#CBD2DC` borders, and 12px padding. Focus state switches to a 2px `#071228` border with zero border-radius shift. No fuzzy focus halos.
+- Crisp rectangular inputs with chalk white fill, 1px `#CBD2DC` borders, and 12px padding. Focus state switches to a 2px `#111B31` border with zero border-radius shift. No fuzzy focus halos.
