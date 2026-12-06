@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n-provider";
 import { SYNC_RESUME_EVENT } from "@/lib/scorer/config";
 import { localStore } from "@/lib/scorer/store";
+import { syncGame } from "@/lib/scorer/sync";
 import { exportGameForSupport } from "@/lib/scorer/transfer";
 import type { StoredEvent } from "@/lib/scorer/types";
 
@@ -15,8 +16,9 @@ export interface FailedEventsPanelProps {
 
 /**
  * Terminal outbox entries. A 400/409/413 event never retries by itself; the
- * scorer must see the server reason and decide: discard locally (appending a
- * local-only void amendment) or export the game for support.
+ * scorer must see the server reason and decide: retry it after a server-side
+ * fix, discard it locally (appending a local-only void amendment) or export
+ * the game for support.
  */
 export function FailedEventsPanel({ gameId, onResolved }: FailedEventsPanelProps) {
   const { t } = useI18n();
@@ -75,6 +77,28 @@ export function FailedEventsPanel({ gameId, onResolved }: FailedEventsPanelProps
       onResolved?.();
     } catch {
       setMessage(t("scorer.failed.discardError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retry(localSeq: number) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const store = localStore();
+      await store.retryFailedEvent(gameId, localSeq);
+      await refresh();
+      window.dispatchEvent(new Event("olb-local-change"));
+      window.dispatchEvent(new Event(SYNC_RESUME_EVENT));
+      setMessage(t("scorer.failed.retrying"));
+      await syncGame(store, gameId, t, { force: true });
+      await refresh();
+      window.dispatchEvent(new Event("olb-sync-complete"));
+      onResolved?.();
+    } catch {
+      setMessage(t("scorer.failed.retryError"));
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -142,7 +166,7 @@ export function FailedEventsPanel({ gameId, onResolved }: FailedEventsPanelProps
               <div className="flex flex-wrap items-start justify-between gap-space-sm">
                 <div className="min-w-0">
                   <p className="font-label-caps text-label-caps uppercase text-ink-muted">
-                    {t("scorer.failed.eventSeq", { seq: entry.event.seq })}
+                    {t("scorer.failed.eventSeq", { seq: entry.localSeq })}
                   </p>
                   <p className="font-body text-body-md text-ink">
                     {entry.failure?.message ??
@@ -171,6 +195,14 @@ export function FailedEventsPanel({ gameId, onResolved }: FailedEventsPanelProps
                     className="border border-line-strong bg-surface-raised px-space-sm py-1 font-label-caps text-label-caps uppercase text-ink"
                   >
                     {t(isOpen ? "scorer.failed.hide" : "scorer.failed.view")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void retry(entry.localSeq)}
+                    disabled={busy}
+                    className="border border-line-strong bg-surface-raised px-space-sm py-1 font-label-caps text-label-caps uppercase text-ink disabled:opacity-60"
+                  >
+                    {t("scorer.failed.retry")}
                   </button>
                   <button
                     type="button"

@@ -169,6 +169,27 @@ describe("IndexedDbGameStore", () => {
     await store.close();
   });
 
+  it("returns a failed event to the outbox for a manual retry", async () => {
+    const store = new IndexedDbGameStore(`test-${uuid7()}`);
+    await store.putGame(localGame());
+    await store.appendEvent(gameId, gameStart(gameId, 0));
+    await store.appendEvent(gameId, samplePitch(1));
+    await store.markFailed(gameId, 1, {
+      status: 409,
+      message: "El servidor rechazó la jugada.",
+      at: "2026-04-12T00:00:00.000Z",
+    });
+
+    await store.retryFailedEvent(gameId, 1);
+
+    expect(await store.failedEvents(gameId)).toHaveLength(0);
+    expect((await store.pendingEvents(gameId)).map((entry) => entry.localSeq)).toEqual([0, 1]);
+    const retried = (await store.listEvents(gameId)).find((entry) => entry.localSeq === 1);
+    expect(retried).toMatchObject({ status: "pending" });
+    expect(retried?.failure).toBeUndefined();
+    await store.close();
+  });
+
   it("keeps later local events when a failed event is discarded", async () => {
     const store = new IndexedDbGameStore(`test-${uuid7()}`);
     await store.putGame(localGame());

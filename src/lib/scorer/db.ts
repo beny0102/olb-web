@@ -55,6 +55,8 @@ export interface GameStore {
     localSeq: number,
     failure: EventFailure,
   ): Promise<void>;
+  /** Returns a rejected event to the outbox for another attempt. */
+  retryFailedEvent(gameId: string, localSeq: number): Promise<void>;
   /**
    * Removes a failed event from the local projection by appending a local-only
    * void amendment. The amendment is never uploaded: the server never stored
@@ -174,6 +176,16 @@ export class MemoryGameStore implements GameStore {
       failure: structuredClone(failure),
     };
     this.events.set(gameId, list);
+  }
+
+  async retryFailedEvent(gameId: string, localSeq: number): Promise<void> {
+    const list = this.events.get(gameId) ?? [];
+    const target = list.find((entry) => entry.localSeq === localSeq);
+    if (!target || target.status !== "failed") {
+      throw new Error(`No existe un evento rechazado ${gameId}#${localSeq}.`);
+    }
+    target.status = "pending";
+    delete target.failure;
   }
 
   async discardFailedEvent(
@@ -485,6 +497,17 @@ export class IndexedDbGameStore implements GameStore {
       status: "failed",
       failure,
     }));
+  }
+
+  async retryFailedEvent(gameId: string, localSeq: number): Promise<void> {
+    await this.updateEvent(gameId, localSeq, (stored) => {
+      if (stored.status !== "failed") {
+        throw new Error(`No existe un evento rechazado ${gameId}#${localSeq}.`);
+      }
+      const retried = { ...stored, status: "pending" as const };
+      delete retried.failure;
+      return retried;
+    });
   }
 
   private async updateEvent(

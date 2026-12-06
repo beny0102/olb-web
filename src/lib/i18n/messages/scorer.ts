@@ -521,7 +521,10 @@ export const scorerEs: MessageCatalog = {
   "scorer.failed.title.one": "1 jugada rechazada por el servidor",
   "scorer.failed.title.other": "{count} jugadas rechazadas por el servidor",
   "scorer.failed.intro":
-    "Estas jugadas no se reintentan solas. Revisa el motivo y descártalas en este dispositivo o exporta el juego para soporte. Nada se borra del registro hasta que lo confirmes.",
+    "Estas jugadas no se reintentan solas. Revisa el motivo. Si ya se corrigió, reinténtala; también puedes descartarla en este dispositivo o exportar el juego para soporte. Nada se borra del registro hasta que lo confirmes.",
+  "scorer.failed.retry": "Reintentar ahora",
+  "scorer.failed.retrying": "Reintentando la jugada…",
+  "scorer.failed.retryError": "No pudimos reintentar la jugada.",
   "scorer.failed.eventSeq": "Jugada #{seq}",
   "scorer.failed.noReason": "El servidor no dio un motivo.",
   "scorer.failed.serverMessage": "Detalle del servidor: {message}",
@@ -1202,7 +1205,10 @@ export const scorerEn: MessageCatalog = {
   "scorer.failed.title.one": "1 play rejected by the server",
   "scorer.failed.title.other": "{count} plays rejected by the server",
   "scorer.failed.intro":
-    "These plays do not retry on their own. Review the reason and discard them on this device, or export the game for support. Nothing leaves the log until you confirm.",
+    "These plays do not retry on their own. Review the reason. If it is fixed, retry the play; you can also discard it on this device or export the game for support. Nothing leaves the log until you confirm.",
+  "scorer.failed.retry": "Retry now",
+  "scorer.failed.retrying": "Retrying the play…",
+  "scorer.failed.retryError": "We could not retry the play.",
   "scorer.failed.eventSeq": "Play #{seq}",
   "scorer.failed.noReason": "The server gave no reason.",
   "scorer.failed.serverMessage": "Server detail: {message}",
