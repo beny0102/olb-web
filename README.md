@@ -234,8 +234,6 @@ authorize.
   Phase 1 transport (ADR 0010); the deployment already provides Redis fan-out
   and the Caddy gateway.
 - Real tracks: `olb-vision` is a scaffold, so no calibrated tracks exist yet.
-- Cloudflare Workers deployment from ADR 0001, wired once there is something
-  worth deploying.
 - Player profiles and career pages. Season stats and standings exist at
   `/stats`; a league game's box score now includes per-player batting and
   pitching lines, but there is no player history beyond the current season.
