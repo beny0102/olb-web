@@ -91,10 +91,6 @@ export function LoginCard() {
           </p>
         ) : null}
 
-        <p className="font-body text-body-sm text-ink-muted">
-          {t("scorer.login.demo")}
-        </p>
-
         <button
           type="submit"
           disabled={submitting}

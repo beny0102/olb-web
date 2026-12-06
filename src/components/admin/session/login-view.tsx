@@ -82,18 +82,6 @@ export function LoginView({
             <FormMessage message={message} />
             <Submit pending={pending}>{t("admin.login.submit")}</Submit>
           </form>
-
-          <div className="mt-6 border-t border-line pt-4">
-            <div className="font-label-caps text-label-caps uppercase text-ink">
-              {t("admin.login.demoTitle")}
-            </div>
-            <p className="mt-1 font-mono text-[12px] break-all text-ink-muted">
-              admin@liga-metropolitana.olb · olb-demo-admin
-            </p>
-            <p className="mt-1 font-body text-body-sm text-ink-muted">
-              {t("admin.login.demoNote")}
-            </p>
-          </div>
         </div>
       </section>
       <p className="mt-4 text-center font-body text-body-sm text-ink-muted">

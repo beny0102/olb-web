@@ -28,9 +28,6 @@ export function NoAccessView({
             {t("admin.noAccess.introRoleBefore")} <span className="font-mono">org_admin</span>
             {t("admin.noAccess.introAfter")}
           </p>
-          <p className="mt-4 border-l-4 border-gold bg-surface-low px-3 py-2 font-mono text-[12px] break-all text-ink">
-            admin@liga-metropolitana.olb · olb-demo-admin
-          </p>
           <button
             type="button"
             onClick={() => void onLogout()}
